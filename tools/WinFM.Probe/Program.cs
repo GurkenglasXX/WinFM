@@ -17,6 +17,8 @@ internal static class Program
         {
             "windows" => Windows(rest),
             "capture" => Capture(rest),
+            "sendkeys" => SendKeys(rest),
+            "type" => TypeText(rest),
             _ => Usage(),
         };
     }
@@ -25,6 +27,8 @@ internal static class Program
     {
         Console.Error.WriteLine("probe windows [--all]");
         Console.Error.WriteLine("probe capture <outdir>");
+        Console.Error.WriteLine("probe sendkeys <combo> [combo ...]   z. B. ctrl+alt+space down enter");
+        Console.Error.WriteLine("probe type <text>");
         return 2;
     }
 
@@ -76,6 +80,23 @@ internal static class Program
     }
 
     private static string Sanitize(string s) => string.Concat(s.Where(char.IsLetterOrDigit));
+
+    private static int SendKeys(string[] args)
+    {
+        if (args.Length == 0) return Usage();
+        foreach (var combo in args)
+        {
+            if (!Keys.SendCombo(combo)) { Console.Error.WriteLine($"SendInput fehlgeschlagen: {combo}"); return 1; }
+            Thread.Sleep(150);
+        }
+        return 0;
+    }
+
+    private static int TypeText(string[] args)
+    {
+        if (args.Length == 0) return Usage();
+        return Keys.SendText(string.Join(' ', args)) ? 0 : 1;
+    }
 
     private static string Fmt(bool? b) => b is null ? "?" : b.Value ? "ja" : "nein";
 }

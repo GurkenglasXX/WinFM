@@ -1,0 +1,55 @@
+using System.Runtime.InteropServices;
+
+namespace WinFM.Probe;
+
+internal static partial class Keys
+{
+    private const uint INPUT_KEYBOARD = 1;
+    private const uint KEYEVENTF_KEYUP = 0x2;
+
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    private struct INPUT
+    {
+        [FieldOffset(0)] public uint Type;
+        [FieldOffset(8)] public ushort Vk;
+        [FieldOffset(10)] public ushort Scan;
+        [FieldOffset(12)] public uint Flags;
+        [FieldOffset(16)] public uint Time;
+        [FieldOffset(24)] public nint ExtraInfo;
+    }
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    private static partial uint SendInput(uint cInputs, [In] INPUT[] pInputs, int cbSize);
+
+    private static readonly Dictionary<string, ushort> Names = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ctrl"] = 0x11, ["alt"] = 0x12, ["shift"] = 0x10, ["win"] = 0x5B,
+        ["space"] = 0x20, ["enter"] = 0x0D, ["esc"] = 0x1B, ["tab"] = 0x09, ["back"] = 0x08,
+        ["left"] = 0x25, ["up"] = 0x26, ["right"] = 0x27, ["down"] = 0x28,
+    };
+
+    public static ushort Parse(string name)
+    {
+        if (Names.TryGetValue(name, out var vk)) return vk;
+        if (name.Length == 1 && char.IsAsciiLetterOrDigit(name[0])) return char.ToUpperInvariant(name[0]);
+        throw new ArgumentException($"Unbekannte Taste: {name}");
+    }
+
+    /// <summary>"ctrl+alt+space" drückt alle Tasten der Reihe nach und lässt sie rückwärts los.</summary>
+    public static bool SendCombo(string combo)
+    {
+        var vks = combo.Split('+').Select(Parse).ToArray();
+        var inputs = vks.Select(v => Key(v, false)).Concat(vks.Reverse().Select(v => Key(v, true))).ToArray();
+        return SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>()) == inputs.Length;
+    }
+
+    public static bool SendText(string text)
+    {
+        foreach (char c in text)
+            if (!SendCombo(c == ' ' ? "space" : c.ToString())) return false;
+        return true;
+    }
+
+    private static INPUT Key(ushort vk, bool up) =>
+        new() { Type = INPUT_KEYBOARD, Vk = vk, Flags = up ? KEYEVENTF_KEYUP : 0 };
+}
