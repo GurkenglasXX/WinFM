@@ -22,17 +22,21 @@ internal partial class OverlayWindow : Window
     private readonly IWindowActivator _activator;
     private readonly AppIndex _apps;
     private readonly Dictionary<string, ImageSource> _appIcons = [];
+    private readonly Key _launcherKey;
     private CancellationTokenSource? _loading;
 
-    public OverlayWindow(WindowEnumerator enumerator, WindowCapture capture, IWindowActivator activator, AppIndex apps)
+    public OverlayWindow(WindowEnumerator enumerator, WindowCapture capture, IWindowActivator activator, AppIndex apps, Key launcherKey)
     {
         _enumerator = enumerator;
         _capture = capture;
         _activator = activator;
         _apps = apps;
+        _launcherKey = launcherKey;
         _vm = new OverlayViewModel(query => _apps.Search(query));
         InitializeComponent();
         DataContext = _vm;
+        string appsHint = IsArrow(launcherKey) ? $"{KeyName(launcherKey)} am Rand: Apps" : $"{KeyName(launcherKey)}: Apps";
+        Footer.Text = $"Pfeiltasten: auswählen · Enter: wechseln / starten · {appsHint} · Esc: Filter leeren / schließen";
         _vm.Visible.CollectionChanged += OnVisibleChanged;
         TileList.SizeChanged += (_, _) => UpdateColumns();
         SearchBox.TextChanged += (_, _) =>
@@ -147,10 +151,17 @@ internal partial class OverlayWindow : Window
     {
         switch (e.Key)
         {
-            case Key.Left: _vm.Move(NavDirection.Left); break;
-            case Key.Right: _vm.Move(NavDirection.Right); break;
-            case Key.Up: _vm.Move(NavDirection.Up); break;
-            case Key.Down: _vm.Move(NavDirection.Down); break;
+            case Key.Left or Key.Right or Key.Up or Key.Down:
+                // At the edge of the grid an arrow cannot move: the launcher key then switches to apps, Up switches back.
+                if (!_vm.Move(Direction(e.Key)))
+                {
+                    if (e.Key == _launcherKey) _vm.EnterAppMode();
+                    else if (e.Key == Key.Up) _vm.LeaveAppMode();
+                }
+                break;
+            case var k when k == _launcherKey:
+                _vm.EnterAppMode();
+                break;
             case Key.Enter:
                 if (_vm.Selected is { } tile) ActivateTile(tile);
                 break;
@@ -162,6 +173,49 @@ internal partial class OverlayWindow : Window
                 return;
         }
         e.Handled = true;
+    }
+
+    private static bool IsArrow(Key key) => key is Key.Left or Key.Right or Key.Up or Key.Down;
+
+    private static NavDirection Direction(Key key) => key switch
+    {
+        Key.Left => NavDirection.Left,
+        Key.Right => NavDirection.Right,
+        Key.Up => NavDirection.Up,
+        _ => NavDirection.Down,
+    };
+
+    private static string KeyName(Key key) => key switch
+    {
+        Key.Down => "↓",
+        Key.Up => "↑",
+        Key.Left => "←",
+        Key.Right => "→",
+        _ => key.ToString(),
+    };
+
+    private void CloseButton_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not FrameworkElement { DataContext: Tile { Window: { } window } tile }) return;
+
+        if (!WindowCommands.RequestClose(window.Handle))
+        {
+            Log.Error($"Schließen fehlgeschlagen: 0x{window.Handle:X} \"{tile.Title}\"");
+            return;
+        }
+        Log.Info($"Schließen angefordert: 0x{window.Handle:X} \"{tile.Title}\"");
+
+        // The app may ask to save first; only drop the tile once the window is really gone.
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+        var deadline = DateTime.Now.AddSeconds(3);
+        timer.Tick += (_, _) =>
+        {
+            if (!WindowCommands.Exists(window.Handle)) _vm.Remove(tile);
+            else if (DateTime.Now < deadline) return;
+            timer.Stop();
+        };
+        timer.Start();
     }
 
     private void Tile_MouseEnter(object sender, MouseEventArgs e)

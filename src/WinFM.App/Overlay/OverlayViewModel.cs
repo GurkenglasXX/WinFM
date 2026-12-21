@@ -44,6 +44,7 @@ internal sealed class Tile : Observable
     // Exactly one of Window and App is set.
     public WindowInfo? Window { get; }
     public AppEntry? App { get; }
+    public bool IsWindow => Window is not null;
     public string Title { get; }
 
     public ImageSource? Preview
@@ -68,6 +69,8 @@ internal sealed class Tile : Observable
 internal sealed class OverlayViewModel(Func<string, IReadOnlyList<AppEntry>> searchApps) : Observable
 {
     private bool _showingApps;
+    private bool _appMode;
+    private string _appHeader = string.Empty;
     private List<Tile> _all = [];
     private string _query = string.Empty;
     private int _columns = 1;
@@ -80,6 +83,7 @@ internal sealed class OverlayViewModel(Func<string, IReadOnlyList<AppEntry>> sea
         get => _query;
         set
         {
+            if (value.Length == 0) _appMode = false;
             Set(ref _query, value);
             ApplyFilter();
         }
@@ -97,6 +101,12 @@ internal sealed class OverlayViewModel(Func<string, IReadOnlyList<AppEntry>> sea
         private set => Set(ref _showingApps, value);
     }
 
+    public string AppHeader
+    {
+        get => _appHeader;
+        private set => Set(ref _appHeader, value);
+    }
+
     public Tile? Selected => _selectedIndex >= 0 && _selectedIndex < Visible.Count ? Visible[_selectedIndex] : null;
 
     public IReadOnlyList<Tile> All => _all;
@@ -105,14 +115,47 @@ internal sealed class OverlayViewModel(Func<string, IReadOnlyList<AppEntry>> sea
     {
         _all = windows.Select(w => new Tile(w)).ToList();
         _query = string.Empty;
+        _appMode = false;
         Raise(nameof(Query));
         ApplyFilter();
         // Wie Alt+Tab: das zuletzt aktive Fenster vor dem aktuellen vorauswählen.
         Select(Visible.Count > 1 ? 1 : 0);
     }
 
-    public void Move(NavDirection direction) =>
+    // Returns false when the selection could not move in that direction.
+    public bool Move(NavDirection direction)
+    {
+        int before = _selectedIndex;
         Select(GridNavigation.Move(_selectedIndex, direction, Visible.Count, Columns));
+        return _selectedIndex != before;
+    }
+
+    // Shows app results for the current query even though windows match.
+    public bool EnterAppMode()
+    {
+        if (_appMode || string.IsNullOrWhiteSpace(_query)) return false;
+        _appMode = true;
+        ApplyFilter();
+        return true;
+    }
+
+    public bool LeaveAppMode()
+    {
+        if (!_appMode) return false;
+        _appMode = false;
+        ApplyFilter();
+        return true;
+    }
+
+    public void Remove(Tile tile)
+    {
+        _all.Remove(tile);
+        int index = Visible.IndexOf(tile);
+        if (index < 0) return;
+        if (Selected is { } old) old.IsSelected = false;
+        Visible.RemoveAt(index);
+        Select(Math.Min(_selectedIndex, Visible.Count - 1));
+    }
 
     public void Select(Tile tile) => Select(Visible.IndexOf(tile));
 
@@ -127,19 +170,22 @@ internal sealed class OverlayViewModel(Func<string, IReadOnlyList<AppEntry>> sea
     {
         if (Selected is { } old) old.IsSelected = false;
         Visible.Clear();
-        var ranked = _all
-            .Select(t => (Tile: t, Score: WindowQuery.Score(t.Window!, _query)))
-            .Where(x => x.Score is not null)
-            .OrderBy(x => x.Score);
-        foreach (var (t, _) in ranked)
-            Visible.Add(t);
+        if (!_appMode)
+        {
+            var ranked = _all
+                .Select(t => (Tile: t, Score: WindowQuery.Score(t.Window!, _query)))
+                .Where(x => x.Score is not null)
+                .OrderBy(x => x.Score);
+            foreach (var (t, _) in ranked)
+                Visible.Add(t);
+        }
 
-        var apps = Visible.Count == 0 ? searchApps(_query) : [];
+        var apps = _appMode || Visible.Count == 0 ? searchApps(_query) : [];
         foreach (var app in apps)
             Visible.Add(new Tile(app));
         ShowingApps = apps.Count > 0;
+        AppHeader = _appMode ? "App starten (↑ zurück zu den Fenstern):" : "Keine passenden Fenster – App starten:";
         _selectedIndex = -1;
         Select(0);
     }
-
 }

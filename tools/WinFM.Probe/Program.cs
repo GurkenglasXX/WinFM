@@ -22,6 +22,7 @@ internal static class Program
             "screenshot" => Screenshot(rest),
             "activate" => Activate(rest),
             "apps" => Apps(rest),
+            "click" => rest.Length == 2 && Keys.Click(int.Parse(rest[0]), int.Parse(rest[1])) ? 0 : 1,
             _ => Usage(),
         };
     }
@@ -35,6 +36,7 @@ internal static class Program
         Console.Error.WriteLine("probe screenshot <file.png>   (Monitor unter dem Mauszeiger, halbe Größe)");
         Console.Error.WriteLine("probe activate <0xHWND|titelteil>");
         Console.Error.WriteLine("probe apps [suche]   (ohne Suche: alle Apps)");
+        Console.Error.WriteLine("probe click <x> <y>   (physische Bildschirmkoordinaten)");
         return 2;
     }
 

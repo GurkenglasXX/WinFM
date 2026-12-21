@@ -53,4 +53,36 @@ internal static partial class Keys
 
     private static INPUT Key(ushort vk, bool up) =>
         new() { Type = INPUT_KEYBOARD, Vk = vk, Flags = up ? KEYEVENTF_KEYUP : 0 };
+
+    private const uint INPUT_MOUSE = 0;
+    private const uint MOUSEEVENTF_MOVE = 0x1, MOUSEEVENTF_LEFTDOWN = 0x2, MOUSEEVENTF_LEFTUP = 0x4;
+
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    private struct MOUSE_INPUT
+    {
+        [FieldOffset(0)] public uint Type;
+        [FieldOffset(8)] public int Dx;
+        [FieldOffset(12)] public int Dy;
+        [FieldOffset(16)] public uint MouseData;
+        [FieldOffset(20)] public uint Flags;
+    }
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    private static partial uint SendInput(uint cInputs, [In] MOUSE_INPUT[] pInputs, int cbSize);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetCursorPos(int x, int y);
+
+    /// <summary>Moves to physical screen coordinates, waits so hover effects react, then left-clicks.</summary>
+    public static bool Click(int x, int y)
+    {
+        if (!SetCursorPos(x, y)) return false;
+        Mouse(MOUSEEVENTF_MOVE);
+        Thread.Sleep(300);
+        return Mouse(MOUSEEVENTF_LEFTDOWN) && Mouse(MOUSEEVENTF_LEFTUP);
+    }
+
+    private static bool Mouse(uint flags) =>
+        SendInput(1, [new MOUSE_INPUT { Type = INPUT_MOUSE, Flags = flags }], Marshal.SizeOf<MOUSE_INPUT>()) == 1;
 }

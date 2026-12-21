@@ -9,6 +9,33 @@
         WindowStartupLocation="Manual" Left="0" Top="0" Width="400" Height="300">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <Style x:Key="CloseButton" TargetType="Button">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Foreground" Value="#FFE6E6E6" />
+            <Setter Property="Cursor" Value="Arrow" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="#CC2A2D35" CornerRadius="4">
+                            <TextBlock Text="&#xE8BB;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"
+                                       Foreground="{TemplateBinding Foreground}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#FFC42B1C" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#FFA02518" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
     <Grid Margin="40,28,40,40">
         <Grid.RowDefinitions>
@@ -54,6 +81,9 @@
                             </Grid>
                             <TextBlock Grid.Row="1" Margin="0,8,0,0" Text="{Binding Title}"
                                        TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                            <Button x:Name="CloseBtn" Grid.RowSpan="2" Style="{StaticResource CloseButton}"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-4,0"
+                                    ToolTip="Fenster schließen" Click="CloseButton_Click" Visibility="Collapsed" />
                         </Grid>
                     </Border>
                     <DataTemplate.Triggers>
@@ -61,6 +91,13 @@
                             <Setter TargetName="Frame" Property="BorderBrush" Value="#FF4F8EF7" />
                             <Setter TargetName="Frame" Property="Background" Value="#334F8EF7" />
                         </DataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsWindow}" Value="True" />
+                                <Condition Binding="{Binding IsSelected}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="CloseBtn" Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
                         <DataTrigger Binding="{Binding PreviewIsIcon}" Value="True">
                             <Setter TargetName="PreviewImage" Property="Width" Value="96" />
                             <Setter TargetName="PreviewImage" Property="Height" Value="96" />
@@ -74,14 +111,14 @@
         </ItemsControl>
 
         <TextBlock Grid.Row="1" Margin="0,24,0,0" HorizontalAlignment="Center" VerticalAlignment="Top"
-                   Text="Keine passenden Fenster – App starten:" FontSize="16" Foreground="#FF8A8F9C"
+                   Text="{Binding AppHeader}" FontSize="16" Foreground="#FF8A8F9C"
                    Visibility="{Binding ShowingApps, Converter={StaticResource BoolToVis}}" />
 
         <TextBlock x:Name="EmptyHint" Grid.Row="1" Text="Keine passenden Fenster oder Apps" FontSize="20"
                    Foreground="#FF8A8F9C" HorizontalAlignment="Center" VerticalAlignment="Center"
                    Visibility="Collapsed" />
 
-        <TextBlock Grid.Row="2" HorizontalAlignment="Center" Foreground="#FF8A8F9C" FontSize="12"
+        <TextBlock x:Name="Footer" Grid.Row="2" HorizontalAlignment="Center" Foreground="#FF8A8F9C" FontSize="12"
                    Text="Pfeiltasten: auswählen · Enter: wechseln / starten · Esc: Filter leeren / schließen" />
     </Grid>
 </Window>

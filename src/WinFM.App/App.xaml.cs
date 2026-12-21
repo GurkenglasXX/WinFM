@@ -8,6 +8,7 @@ using WinFM.Core.Capture;
 using WinFM.Core.Hotkeys;
 using WinFM.Core.Launcher;
 using WinFM.Core.Logging;
+using WinFM.Core.Settings;
 using WinFM.Core.Windows;
 
 namespace WinFM.App;
@@ -62,7 +63,13 @@ public partial class App : System.Windows.Application
 
         var apps = new AppIndex(new ShellAppsFolderSource());
         Task.Run(apps.Reload).ContinueWith(t => Log.Error("App-Liste laden fehlgeschlagen", t.Exception), TaskContinuationOptions.OnlyOnFaulted);
-        _overlay = new OverlayWindow(new WindowEnumerator(), Capture, new WindowActivator(new NativeActivationBackend()), apps);
+        var settings = new SettingsStore(SettingsStore.DefaultPath).Load();
+        if (!Enum.TryParse<System.Windows.Input.Key>(settings.LauncherKey, ignoreCase: true, out var launcherKey))
+        {
+            Log.Error($"Unbekannte LauncherKey \"{settings.LauncherKey}\" in den Einstellungen, nehme Down.");
+            launcherKey = System.Windows.Input.Key.Down;
+        }
+        _overlay = new OverlayWindow(new WindowEnumerator(), Capture, new WindowActivator(new NativeActivationBackend()), apps, launcherKey);
         _tray = new TrayIcon(ShowOverview, Shutdown);
 
         if (options.ExitAfter is { } exitAfter)
