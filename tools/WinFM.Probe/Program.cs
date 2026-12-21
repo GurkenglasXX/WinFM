@@ -21,6 +21,7 @@ internal static class Program
             "type" => TypeText(rest),
             "screenshot" => Screenshot(rest),
             "activate" => Activate(rest),
+            "apps" => Apps(rest),
             _ => Usage(),
         };
     }
@@ -33,6 +34,7 @@ internal static class Program
         Console.Error.WriteLine("probe type <text>");
         Console.Error.WriteLine("probe screenshot <file.png>   (Monitor unter dem Mauszeiger, halbe Größe)");
         Console.Error.WriteLine("probe activate <0xHWND|titelteil>");
+        Console.Error.WriteLine("probe apps [suche]   (ohne Suche: alle Apps)");
         return 2;
     }
 
@@ -97,6 +99,18 @@ internal static class Program
         var fg = new NativeActivationBackend().GetForeground();
         Console.WriteLine($"0x{match.Handle:X8} \"{match.Title}\" -> {method}, Vordergrund 0x{fg:X8}");
         return method == ActivationMethod.Failed ? 1 : 0;
+    }
+
+    private static int Apps(string[] args)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var source = new WinFM.Core.Launcher.ShellAppsFolderSource();
+        var all = source.GetApps();
+        Console.WriteLine($"{all.Count} Apps in {sw.ElapsedMilliseconds} ms");
+        var shown = args.Length == 0 ? all : new WinFM.Core.Launcher.AppIndex(source).Search(string.Join(' ', args));
+        foreach (var a in shown)
+            Console.WriteLine($"{a.Name,-45} {a.AppId}");
+        return 0;
     }
 
     private static string Sanitize(string s) => string.Concat(s.Where(char.IsLetterOrDigit));
