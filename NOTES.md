@@ -24,7 +24,12 @@ Getestet auf Windows 11 Pro 24H2, Build 26100.1742, .NET-Desktop-Runtime 8.0.27.
   Workaround: Die Taste in PowerToys Keyboard Manager auf `Strg+Alt+Leertaste` umlegen.
   Ein eigener Low-Level-Hook ist für Stufe 2 vorgesehen, aber nur auf Wunsch.
 - Die UWP-Kachel „Einstellungen“ zeigt weder Vorschau noch Icon (App vermutlich angehalten; kein Paket-Logo-Fallback).
-- Fenster mit erhöhten Rechten (als Administrator gestartet) kann WinFM ohne eigene Admin-Rechte eventuell nicht aktivieren (UIPI).
+- Fenster mit erhöhten Rechten (als Administrator gestartet, z. B. Task-Manager, LocalSend) blockiert Windows für WinFM ohne Admin-Rechte (UIPI).
+  Bei der Abnahme bestätigt, Entscheidung: vorerst so lassen.
+  - Ein minimiertes Admin-Fenster bleibt minimiert. `SetForegroundWindow` geht zwar durch, das Wiederherstellen aber nicht.
+    Das Log meldet trotzdem „Aktiviert (Direct)“, weil die Prüfung nur auf das Vordergrundfenster schaut.
+  - Die Vorschau zeigt nur das Icon, weil `PrintWindow` blockiert wird.
+  - Mögliche Lösungen: UIAccess (Stufe 2, siehe PLAN), WinFM als Admin starten, oder Fehlschlag erkennen und eine Bildschirmkopie als Vorschau nehmen.
 - Virtuelle Desktops: Fenster anderer Desktops werden ausgeblendet. Den Wechsel dorthin bringt erst Stufe 3.
 - Einmal ging in einem frühen Sandbox-Lauf das Overlay vor dem Tippen zu, und die Tasten landeten im Explorer.
   Die Ursache ist ungeklärt; in über 15 Folgeläufen trat es nicht mehr auf.
