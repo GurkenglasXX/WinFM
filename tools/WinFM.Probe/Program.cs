@@ -1,4 +1,8 @@
-﻿using WinFM.Core.Windows;
+using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using WinFM.Core.Capture;
+using WinFM.Core.Windows;
 
 namespace WinFM.Probe;
 
@@ -12,6 +16,7 @@ internal static class Program
         return args[0] switch
         {
             "windows" => Windows(rest),
+            "capture" => Capture(rest),
             _ => Usage(),
         };
     }
@@ -19,6 +24,7 @@ internal static class Program
     private static int Usage()
     {
         Console.Error.WriteLine("probe windows [--all]");
+        Console.Error.WriteLine("probe capture <outdir>");
         return 2;
     }
 
@@ -37,6 +43,39 @@ internal static class Program
         }
         return 0;
     }
+
+    private static int Capture(string[] args)
+    {
+        if (args.Length < 1) return Usage();
+        string dir = Path.GetFullPath(args[0]);
+        Directory.CreateDirectory(dir);
+        var capture = new WindowCapture(new GdiCaptureBackend(), new CaptureCache());
+        foreach (var w in new WindowEnumerator().GetSwitchableWindows())
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var r = capture.Capture(w.Handle);
+            sw.Stop();
+            string file = "-";
+            if (r.Image is { } img)
+            {
+                file = Path.Combine(dir, $"{w.Handle:X8}_{Sanitize(w.ProcessName)}.png");
+                SavePng(img, file);
+            }
+            Console.WriteLine($"0x{w.Handle:X8} {r.Source,-5} {r.Image?.Width,5}x{r.Image?.Height,-5} {sw.ElapsedMilliseconds,4} ms {w.ProcessName,-20} {file}");
+        }
+        return 0;
+    }
+
+    private static void SavePng(CapturedImage img, string file)
+    {
+        var bmp = BitmapSource.Create(img.Width, img.Height, 96, 96, PixelFormats.Pbgra32, null, img.Pixels, img.Stride);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(file);
+        enc.Save(fs);
+    }
+
+    private static string Sanitize(string s) => string.Concat(s.Where(char.IsLetterOrDigit));
 
     private static string Fmt(bool? b) => b is null ? "?" : b.Value ? "ja" : "nein";
 }
