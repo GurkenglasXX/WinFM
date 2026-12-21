@@ -26,6 +26,7 @@ internal static partial class Keys
         ["ctrl"] = 0x11, ["alt"] = 0x12, ["shift"] = 0x10, ["win"] = 0x5B,
         ["space"] = 0x20, ["enter"] = 0x0D, ["esc"] = 0x1B, ["tab"] = 0x09, ["back"] = 0x08,
         ["left"] = 0x25, ["up"] = 0x26, ["right"] = 0x27, ["down"] = 0x28,
+        ["f23"] = 0x86,
     };
 
     public static ushort Parse(string name)
