@@ -105,7 +105,11 @@ internal sealed class OverlayViewModel : Observable
     {
         if (Selected is { } old) old.IsSelected = false;
         Visible.Clear();
-        foreach (var t in _all.Where(t => WindowQuery.Matches(t.Window, _query)))
+        var ranked = _all
+            .Select(t => (Tile: t, Score: WindowQuery.Score(t.Window, _query)))
+            .Where(x => x.Score is not null)
+            .OrderBy(x => x.Score);
+        foreach (var (t, _) in ranked)
             Visible.Add(t);
         _selectedIndex = -1;
         Select(0);

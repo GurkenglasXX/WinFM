@@ -39,6 +39,58 @@ public class WindowQueryTests
     {
         Assert.False(WindowQuery.Matches(W("Editor", "notepad"), "explorer"));
     }
+
+    [Theory]
+    [InlineData("nootion")]
+    [InlineData("notoin")]
+    [InlineData("notin")]
+    [InlineData("NOOTION")]
+    public void OneTypo_StillMatches(string query)
+    {
+        Assert.True(WindowQuery.Matches(W("Meine Seite", "Notion"), query));
+    }
+
+    [Fact]
+    public void TwoTypos_InMediumWord_AreRejected()
+    {
+        Assert.False(WindowQuery.Matches(W("Meine Seite", "Notion"), "nootoin"));
+    }
+
+    [Fact]
+    public void TwoTypos_InLongWord_StillMatch()
+    {
+        Assert.True(WindowQuery.Matches(W("Konfiguration – Einstellungen", "app"), "konfigrationn"));
+    }
+
+    [Fact]
+    public void ShortQuery_RequiresExactMatch()
+    {
+        Assert.False(WindowQuery.Matches(W("Editor", "notepad"), "edx"));
+    }
+
+    [Fact]
+    public void TypoTolerance_AppliesPerToken()
+    {
+        Assert.True(WindowQuery.Matches(W("WinFM – Visual Studio", "devenv"), "visul stduio"));
+        Assert.False(WindowQuery.Matches(W("WinFM – Visual Studio", "devenv"), "visul notepad"));
+    }
+
+    [Fact]
+    public void ExactMatch_ScoresBetterThanTypoMatch()
+    {
+        int? exact = WindowQuery.Score(W("Notes", "cmd"), "note");
+        int? fuzzy = WindowQuery.Score(W("Meine Seite", "Notion"), "note");
+
+        Assert.Equal(0, exact);
+        Assert.NotNull(fuzzy);
+        Assert.True(fuzzy > exact);
+    }
+
+    [Fact]
+    public void NoMatch_HasNoScore()
+    {
+        Assert.Null(WindowQuery.Score(W("Editor", "notepad"), "explorer"));
+    }
 }
 
 public class GridLayoutTests

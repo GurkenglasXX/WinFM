@@ -5,6 +5,8 @@ param(
 
     [int]$TimeoutSeconds = 300,
 
+    [string]$Monitor = '\\.\DISPLAY3',
+
     [switch]$SkipPublish
 )
 
@@ -74,12 +76,39 @@ if (Get-Process WindowsSandbox, WindowsSandboxClient -ErrorAction SilentlyContin
     throw 'Eine andere Sandbox läuft noch.'
 }
 
+Add-Type -Path (Join-Path $PSScriptRoot 'HostWindow.cs')
+$hostLog = Join-Path $run 'host.txt'
+$userForeground = [HostWindow]::Foreground()
+
 Start-Process -FilePath $sandboxExe -ArgumentList "`"$wsbFile`""
 
+# Keep the sandbox window on its own monitor and hand the focus back to the user.
+# The client may recreate its window while connecting, so watch for new handles.
+$placed = [IntPtr]::Zero
+$reclaimUntil = (Get-Date).AddSeconds(15)
 $done = Join-Path $run 'done.txt'
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
 while (-not (Test-Path $done) -and (Get-Date) -lt $deadline) {
-    Start-Sleep -Seconds 2
+    $sandboxProcs = @(Get-Process WindowsSandbox, WindowsSandboxClient -ErrorAction SilentlyContinue)
+    $window = $sandboxProcs | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+    if ($window -and $window.MainWindowHandle -ne $placed) {
+        $placed = $window.MainWindowHandle
+        $moved = [HostWindow]::MoveToMonitor($placed, $Monitor)
+        Add-Content $hostLog "$(Get-Date -Format 'HH:mm:ss.fff') Fenster 0x$($placed.ToString('X')) nach $Monitor verschoben: $moved"
+        $later = (Get-Date).AddSeconds(10)
+        if ($later -gt $reclaimUntil) { $reclaimUntil = $later }
+    }
+    $fgPid = [HostWindow]::ForegroundProcessId()
+    if ($fgPid -ne $lastFgPid) {
+        $lastFgPid = $fgPid
+        $fgName = (Get-Process -Id $fgPid -ErrorAction SilentlyContinue).ProcessName
+        Add-Content $hostLog "$(Get-Date -Format 'HH:mm:ss.fff') Vordergrund: $fgName ($fgPid)"
+    }
+    if ((Get-Date) -lt $reclaimUntil -and $sandboxProcs.Id -contains [HostWindow]::ForegroundProcessId()) {
+        $back = [HostWindow]::GiveForegroundBack($userForeground)
+        Add-Content $hostLog "$(Get-Date -Format 'HH:mm:ss.fff') Fokus zurückgegeben: $back"
+    }
+    Start-Sleep -Milliseconds 200
 }
 if (-not (Test-Path $done)) {
     Write-Warning "Timeout nach $TimeoutSeconds s."
