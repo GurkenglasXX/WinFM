@@ -158,10 +158,13 @@ internal partial class OverlayWindow : Window
 
     private void ActivateTile(Tile tile)
     {
-        Log.Info($"Aktiviere 0x{tile.Window.Handle:X} \"{tile.Title}\"");
+        // Activate before hiding: while the overlay is in front, WinFM may still set the foreground window.
+        var method = _activator.Activate(tile.Window.Handle);
         Dismiss();
-        if (!_activator.Activate(tile.Window.Handle))
-            Log.Error($"Aktivierung fehlgeschlagen: 0x{tile.Window.Handle:X}");
+        if (method == ActivationMethod.Failed)
+            Log.Error($"Aktivierung fehlgeschlagen: 0x{tile.Window.Handle:X} \"{tile.Title}\"");
+        else
+            Log.Info($"Aktiviert 0x{tile.Window.Handle:X} \"{tile.Title}\" ({method})");
     }
 
     private void Dismiss()

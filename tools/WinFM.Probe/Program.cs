@@ -20,6 +20,7 @@ internal static class Program
             "sendkeys" => SendKeys(rest),
             "type" => TypeText(rest),
             "screenshot" => Screenshot(rest),
+            "activate" => Activate(rest),
             _ => Usage(),
         };
     }
@@ -31,6 +32,7 @@ internal static class Program
         Console.Error.WriteLine("probe sendkeys <combo> [combo ...]   z. B. ctrl+alt+space down enter");
         Console.Error.WriteLine("probe type <text>");
         Console.Error.WriteLine("probe screenshot <file.png>   (Monitor unter dem Mauszeiger, halbe Größe)");
+        Console.Error.WriteLine("probe activate <0xHWND|titelteil>");
         return 2;
     }
 
@@ -79,6 +81,22 @@ internal static class Program
         enc.Frames.Add(BitmapFrame.Create(bmp));
         using var fs = File.Create(file);
         enc.Save(fs);
+    }
+
+    private static int Activate(string[] args)
+    {
+        if (args.Length == 0) return Usage();
+        string target = string.Join(' ', args);
+        var windows = new WindowEnumerator().GetSwitchableWindows();
+        var match = target.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+            ? windows.FirstOrDefault(w => w.Handle == nint.Parse(target[2..], System.Globalization.NumberStyles.HexNumber))
+            : windows.FirstOrDefault(w => w.Title.Contains(target, StringComparison.OrdinalIgnoreCase));
+        if (match is null) { Console.Error.WriteLine($"Kein Fenster: {target}"); return 1; }
+
+        var method = new WindowActivator(new NativeActivationBackend()).Activate(match.Handle);
+        var fg = new NativeActivationBackend().GetForeground();
+        Console.WriteLine($"0x{match.Handle:X8} \"{match.Title}\" -> {method}, Vordergrund 0x{fg:X8}");
+        return method == ActivationMethod.Failed ? 1 : 0;
     }
 
     private static string Sanitize(string s) => string.Concat(s.Where(char.IsLetterOrDigit));

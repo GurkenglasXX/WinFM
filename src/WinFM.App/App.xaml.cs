@@ -59,7 +59,7 @@ public partial class App : System.Windows.Application
         _foreground = new ForegroundTracker();
         _foreground.ForegroundChanged += refresher.OnForegroundChanged;
 
-        _overlay = new OverlayWindow(new WindowEnumerator(), Capture, new WindowActivator());
+        _overlay = new OverlayWindow(new WindowEnumerator(), Capture, new WindowActivator(new NativeActivationBackend()));
         _tray = new TrayIcon(ShowOverview, Shutdown);
 
         if (options.ExitAfter is { } exitAfter)

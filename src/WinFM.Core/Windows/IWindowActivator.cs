@@ -1,6 +1,8 @@
 namespace WinFM.Core.Windows;
 
+public enum ActivationMethod { Failed, Direct, AttachThreadInput, SyntheticInput }
+
 public interface IWindowActivator
 {
-    bool Activate(nint handle);
+    ActivationMethod Activate(nint handle);
 }
