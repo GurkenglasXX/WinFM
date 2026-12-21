@@ -484,3 +484,6 @@ $RECYCLE.BIN/
 *.swp
 
 .superpowers/
+
+# Projektordner WinFM.App nicht vom Muster *.app erfassen
+!src/WinFM.App/

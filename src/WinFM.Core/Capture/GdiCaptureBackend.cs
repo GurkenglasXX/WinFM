@@ -6,7 +6,7 @@ namespace WinFM.Core.Capture;
 
 public sealed class GdiCaptureBackend : ICaptureBackend
 {
-    public int MaxEdge { get; init; } = 800;
+    public int MaxEdge { get; init; } = 1200;
     public int IconSize { get; init; } = 96;
 
     public bool IsMinimized(nint handle) => IsIconic(handle);
@@ -78,6 +78,29 @@ public sealed class GdiCaptureBackend : ICaptureBackend
             Marshal.Copy(bits, pixels, 0, pixels.Length);
             FixAlphaOfLegacyIcon(pixels);
             return new CapturedImage(IconSize, IconSize, pixels);
+        }
+        finally
+        {
+            SelectObject(dc, old);
+            if (bmp != 0) DeleteObject(bmp);
+            DeleteDC(dc);
+            ReleaseDC(0, screen);
+        }
+    }
+
+    public static CapturedImage? CaptureScreen(WinFM.Core.Windows.WindowBounds area)
+    {
+        nint screen = GetDC(0);
+        nint dc = CreateCompatibleDC(screen);
+        nint bmp = CreateDib(screen, area.Width, area.Height, out nint bits);
+        nint old = SelectObject(dc, bmp);
+        try
+        {
+            if (bmp == 0 || !BitBlt(dc, 0, 0, area.Width, area.Height, screen, area.Left, area.Top, SRCCOPY)) return null;
+            var pixels = new byte[area.Width * area.Height * 4];
+            Marshal.Copy(bits, pixels, 0, pixels.Length);
+            for (int i = 3; i < pixels.Length; i += 4) pixels[i] = 255;
+            return new CapturedImage(area.Width, area.Height, pixels);
         }
         finally
         {

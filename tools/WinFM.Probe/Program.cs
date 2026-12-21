@@ -19,6 +19,7 @@ internal static class Program
             "capture" => Capture(rest),
             "sendkeys" => SendKeys(rest),
             "type" => TypeText(rest),
+            "screenshot" => Screenshot(rest),
             _ => Usage(),
         };
     }
@@ -29,6 +30,7 @@ internal static class Program
         Console.Error.WriteLine("probe capture <outdir>");
         Console.Error.WriteLine("probe sendkeys <combo> [combo ...]   z. B. ctrl+alt+space down enter");
         Console.Error.WriteLine("probe type <text>");
+        Console.Error.WriteLine("probe screenshot <file.png>   (Monitor unter dem Mauszeiger, halbe Größe)");
         return 2;
     }
 
@@ -96,6 +98,21 @@ internal static class Program
     {
         if (args.Length == 0) return Usage();
         return Keys.SendText(string.Join(' ', args)) ? 0 : 1;
+    }
+
+    private static int Screenshot(string[] args)
+    {
+        if (args.Length < 1) return Usage();
+        var img = GdiCaptureBackend.CaptureScreen(Monitors.UnderCursor());
+        if (img is null) { Console.Error.WriteLine("Screenshot fehlgeschlagen"); return 1; }
+        var bmp = BitmapSource.Create(img.Width, img.Height, 96, 96, PixelFormats.Pbgra32, null, img.Pixels, img.Stride);
+        var scaled = new TransformedBitmap(bmp, new ScaleTransform(0.5, 0.5));
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(scaled));
+        using var fs = File.Create(Path.GetFullPath(args[0]));
+        enc.Save(fs);
+        Console.WriteLine($"{img.Width}x{img.Height} → {Path.GetFullPath(args[0])}");
+        return 0;
     }
 
     private static string Fmt(bool? b) => b is null ? "?" : b.Value ? "ja" : "nein";
