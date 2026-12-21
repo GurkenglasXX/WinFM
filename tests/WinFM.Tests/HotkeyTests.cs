@@ -181,3 +181,53 @@ public class HotkeyMatcherTests
         Assert.Equal(KeyAction.Fire, m.OnKey(0x86, down: true, WinShift));
     }
 }
+
+public class HotkeyRecorderTests
+{
+    private const HotkeyModifiers WinShift = HotkeyModifiers.Win | HotkeyModifiers.Shift;
+
+    [Fact]
+    public void Combination_IsRecordedAndSwallowed()
+    {
+        var r = new HotkeyRecorder();
+
+        Assert.Equal(KeyAction.Fire, r.OnKey(0x86, down: true, WinShift));
+        Assert.Equal(new HotkeyGesture(WinShift, 0x86), r.Gesture);
+        Assert.Equal(KeyAction.Swallow, r.OnKey(0x86, down: false, WinShift));
+    }
+
+    [Fact]
+    public void RepeatAfterReleasingModifiers_KeepsCombination()
+    {
+        var r = new HotkeyRecorder();
+        r.OnKey(0x86, down: true, WinShift);
+
+        Assert.Equal(KeyAction.Swallow, r.OnKey(0x86, down: true, HotkeyModifiers.None));
+        Assert.Equal(new HotkeyGesture(WinShift, 0x86), r.Gesture);
+    }
+
+    [Fact]
+    public void SecondCombination_ReplacesFirst()
+    {
+        var r = new HotkeyRecorder();
+        r.OnKey(0x86, down: true, WinShift);
+        r.OnKey(0x86, down: false, WinShift);
+
+        Assert.Equal(KeyAction.Fire, r.OnKey(0x4B, down: true, HotkeyModifiers.Ctrl));
+        Assert.Equal(new HotkeyGesture(HotkeyModifiers.Ctrl, 0x4B), r.Gesture);
+    }
+
+    [Theory]
+    [InlineData(0x09)]
+    [InlineData(0x0D)]
+    [InlineData(0x1B)]
+    [InlineData(0xA2)]
+    public void PlainKeysAndModifiers_PassThrough(uint vk)
+    {
+        var r = new HotkeyRecorder();
+
+        Assert.Equal(KeyAction.Pass, r.OnKey(vk, down: true, HotkeyModifiers.None));
+        Assert.Equal(KeyAction.Pass, r.OnKey(vk, down: false, HotkeyModifiers.None));
+        Assert.Null(r.Gesture);
+    }
+}

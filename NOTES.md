@@ -69,7 +69,7 @@ Getestet auf Windows 11 Pro 24H2, Build 26100.1742, .NET-Desktop-Runtime 8.0.27.
     Er schluckt die Kombination, eine Dummy-Taste verhindert das Startmenü.
     Da der Hook kein Vordergrundrecht bekommt, holt sich die Übersicht über die Aktivierungskette nach vorne.
 - **Einstellungen** (Tray → „Einstellungen …“ oder Start mit `--settings`):
-  - Hotkey per Tastendruck aufnehmen, oder per Knopf „Copilot-Taste“.
+  - Hotkey per Tastendruck aufnehmen, auch Win-Kombinationen und die Copilot-Taste. Solange das Feld den Fokus hat, läuft dafür der Tastatur-Hook.
   - Umschalttaste für den App-Modus.
   - „Mit Windows starten“ (`HKCU\…\Run`).
   - Platzhalter „Virtuelle Desktops“.
@@ -81,7 +81,6 @@ Getestet auf Windows 11 Pro 24H2, Build 26100.1742, .NET-Desktop-Runtime 8.0.27.
   Schließen per Kreuz, Aktivieren und Vorschau von Admin-Fenstern bleiben blockiert, wie in Stufe 1. Lösung: UIAccess, siehe unten.
 - Nutzt du die Copilot-Taste als Hotkey, muss eine Zuordnung von F23 in PowerToys Keyboard Manager entfernt werden (derzeit F23 → Play/Pause).
 - Die Startmenü-Liste enthält auch Weblinks und Deinstallationsprogramme. Sie werden nicht ausgefiltert.
-- Die Copilot-Taste selbst lässt sich im Aufnahmefeld nicht aufnehmen, weil die Shell sie vorher abfängt. Dafür gibt es den Knopf „Copilot-Taste“.
 
 ### UIAccess (nicht umgesetzt, zur Entscheidung)
 Mit `uiAccess="true"` im Manifest darf eine Anwendung ohne Admin-Rechte die UIPI-Sperre umgehen.
@@ -97,18 +96,18 @@ Voraussetzungen (Windows erzwingt sie, sonst startet die EXE nicht):
    Das Entwickeln läuft weiter ohne UIAccess. Eine Release-Variante mit Manifest-Schalter und Installationsskript wäre der Weg.
 
 ### Automatisch getestet
-- 128 Unit-Tests (`dotnet test`), neu dazu: FuzzyMatcher/AppIndex, Hotkey-Parser und -Matcher, Einstellungen, Autostart, Startoptionen.
+- 135 Unit-Tests (`dotnet test`), neu dazu: FuzzyMatcher/AppIndex, Hotkey-Parser und -Matcher, Einstellungen, Autostart, Startoptionen.
 - Sandbox-Szenarien, neu dazu:
   - `launcher`: Tippfehler → App startet.
   - `modes`: ↓/↑ App-Modus, Start, Schließen-Kreuz.
   - `hotkey-retry`: belegter Hotkey, danach übernommen.
   - `hotkey-hook`: Win+Umschalt+F23, kein Startmenü.
-  - `settings`: Hotkey aufnehmen, Umschalttaste, Autostart, sofort wirksam.
+  - `settings`: Abbrechen/Esc, Hotkey aufnehmen (auch Copilot-Kombination), Umschalttaste, Autostart, sofort wirksam.
 
 ### Bitte manuell testen
 1. WinFM beenden, `dotnet build`, neu starten.
 2. Tray → „Einstellungen …“: Strg+Alt+Leertaste neu aufnehmen, speichern, Hotkey prüfen.
-3. In PowerToys die F23-Zuordnung entfernen, in den Einstellungen „Copilot-Taste“ wählen, speichern. Copilot-Taste drücken: Die Übersicht kommt, Copilot und Startmenü nicht.
+3. In PowerToys die F23-Zuordnung entfernen, in den Einstellungen ins Hotkey-Feld klicken, die Copilot-Taste drücken, speichern. Copilot-Taste erneut drücken: Die Übersicht kommt, Copilot und Startmenü nicht.
 4. Mit dem Copilot-Hotkey und einem Admin-Fenster im Vordergrund (Task-Manager): Erwartet ist, dass nichts passiert (UIPI).
 5. Eine geschlossene App mit Tippfehler suchen (z. B. `nootion`), Enter: Sie startet.
 6. Mit einem Fenster, das zum Suchbegriff passt: ↓ in der untersten Reihe führt zu den Apps, ↑ zurück.

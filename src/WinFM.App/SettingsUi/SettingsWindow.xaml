@@ -7,12 +7,8 @@
         FontFamily="Segoe UI" FontSize="14">
     <StackPanel Margin="20" Width="440">
         <TextBlock Text="Hotkey für die Übersicht" FontWeight="SemiBold" />
-        <DockPanel Margin="0,6,0,0">
-            <Button x:Name="CopilotButton" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="10,2"
-                    Content="Copilot-Taste" Click="CopilotButton_Click" />
-            <TextBox x:Name="HotkeyBox" IsReadOnly="True" IsReadOnlyCaretVisible="False" Padding="4,3"
-                     PreviewKeyDown="HotkeyBox_PreviewKeyDown" />
-        </DockPanel>
+        <TextBox x:Name="HotkeyBox" Margin="0,6,0,0" IsReadOnly="True" IsReadOnlyCaretVisible="False" Padding="4,3"
+                 GotKeyboardFocus="HotkeyBox_GotKeyboardFocus" LostKeyboardFocus="HotkeyBox_LostKeyboardFocus" />
         <TextBlock Margin="0,4,0,0" FontSize="12" Foreground="#FF6B6F78" TextWrapping="Wrap"
                    Text="Ins Feld klicken und die Kombination drücken. Kombinationen mit der Win-Taste laufen über einen Tastatur-Hook, der bei Admin-Fenstern im Vordergrund nicht greift." />
 
@@ -28,7 +24,7 @@
 
         <StackPanel Margin="0,22,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Width="100" Padding="0,3" IsDefault="True" Content="Speichern" Click="Save_Click" />
-            <Button Width="100" Padding="0,3" Margin="8,0,0,0" IsCancel="True" Content="Abbrechen" />
+            <Button Width="100" Padding="0,3" Margin="8,0,0,0" IsCancel="True" Content="Abbrechen" Click="Cancel_Click" />
         </StackPanel>
     </StackPanel>
 </Window>

@@ -17,11 +17,29 @@ function Invoke-Probe {
 Start-Process cmd.exe -ArgumentList '/k', 'title Notes'
 Start-Sleep -Seconds 3
 
+# Esc cancels: the window closes and nothing is saved.
+$first = Start-Process -FilePath $App -ArgumentList '--settings' -PassThru
+Start-Sleep -Seconds 5
+Invoke-Probe 'keys-cancel.txt' @('sendkeys', 'ctrl+alt+j', 'esc')
+Start-Sleep -Seconds 1
+Invoke-Probe 'windows-cancelled.txt' @('windows')
+if (Select-String -Path (Join-Path $OutDir 'windows-cancelled.txt') -Pattern 'Einstellungen' -Quiet) { throw 'settings window still open after Esc' }
+if (Test-Path (Join-Path $env:APPDATA 'WinFM\settings.json')) { throw 'cancel saved the settings' }
+Stop-Process -Id $first.Id -Force
+$first.WaitForExit()
+
 Start-Process -FilePath $App -ArgumentList '--settings', '--exit-after', '90'
 Start-Sleep -Seconds 5
+# Started from the background the window has no foreground right: keys belong to the other program and are not recorded.
+Invoke-Probe 'keys-background.txt' @('sendkeys', 'ctrl+alt+j')
+Invoke-Probe 'activate.txt' @('activate', 'Einstellungen')
+Start-Sleep -Seconds 1
 Invoke-Probe 'shot-1.txt' @('screenshot', (Join-Path $OutDir '1-settings.png'))
 
 # Focus starts in the hotkey field; tab order: hotkey, app-mode key, autostart.
+Invoke-Probe 'keys-copilot.txt' @('sendkeys', 'win+shift+f23')
+Start-Sleep -Seconds 2
+Invoke-Probe 'shot-copilot.txt' @('screenshot', (Join-Path $OutDir '1b-copilot.png'))
 Invoke-Probe 'keys-record.txt' @('sendkeys', 'ctrl+alt+k')
 Start-Sleep -Seconds 1
 Invoke-Probe 'keys-launcher.txt' @('sendkeys', 'tab', 'down', 'tab', 'space')

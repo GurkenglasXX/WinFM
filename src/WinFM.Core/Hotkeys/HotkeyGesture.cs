@@ -105,3 +105,24 @@ public sealed class HotkeyMatcher(HotkeyGesture gesture)
         return KeyAction.Fire;
     }
 }
+
+// Records the last valid combination; plain keys (Tab, Enter, Esc) and lone modifiers keep their normal meaning.
+public sealed class HotkeyRecorder
+{
+    private uint? _heldKey;
+
+    public HotkeyGesture? Gesture { get; private set; }
+
+    public KeyAction OnKey(uint vk, bool down, HotkeyModifiers held)
+    {
+        if (vk == _heldKey)
+        {
+            if (!down) _heldKey = null;
+            return KeyAction.Swallow;
+        }
+        if (!down || HotkeyGesture.FromKey(vk, held) is not { } gesture) return KeyAction.Pass;
+        _heldKey = vk;
+        Gesture = gesture;
+        return KeyAction.Fire;
+    }
+}

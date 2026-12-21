@@ -1,7 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using WinFM.Core.Hotkeys;
+using WinFM.Core.Logging;
 using WinFM.Core.Settings;
 
 namespace WinFM.App.SettingsUi;
@@ -11,6 +13,7 @@ internal partial class SettingsWindow : Window
     private readonly Autostart _autostart;
     private readonly string _exePath;
     private HotkeyGesture _gesture;
+    private KeyboardHook? _recording;
 
     public SettingsWindow(AppSettings settings, Autostart autostart, string exePath)
     {
@@ -28,35 +31,39 @@ internal partial class SettingsWindow : Window
 
     public AppSettings? Result { get; private set; }
 
-    private void HotkeyBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    // Recording uses the hook because the shell takes Win combinations and the Copilot key before the window sees them.
+    private void HotkeyBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
-        var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        var modifiers = CurrentModifiers();
-        uint vk = (uint)KeyInterop.VirtualKeyFromKey(key);
-        if (HotkeyGesture.FromKey(vk, modifiers) is { } gesture)
+        StopRecording();
+        var recorder = new HotkeyRecorder();
+        nint window = new WindowInteropHelper(this).Handle;
+        // WPF reports keyboard focus even while another program is in the foreground; its keys must not be swallowed.
+        KeyAction OnKey(uint vk, bool down, HotkeyModifiers held) =>
+            KeyboardHook.IsForeground(window) ? recorder.OnKey(vk, down, held) : KeyAction.Pass;
+        _recording = new KeyboardHook(OnKey, () => Dispatcher.BeginInvoke(() =>
         {
-            _gesture = gesture;
-            HotkeyBox.Text = gesture.Display;
-            e.Handled = true;
-        }
-        // Everything else (Tab, Enter, Esc, single modifiers) keeps its normal meaning.
+            _gesture = recorder.Gesture!;
+            HotkeyBox.Text = _gesture.Display;
+        }));
+        if (!_recording.Install()) Log.Error("Tastatur-Hook für die Hotkey-Aufnahme konnte nicht installiert werden.");
     }
 
-    private static HotkeyModifiers CurrentModifiers()
+    private void HotkeyBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => StopRecording();
+
+    private void StopRecording()
     {
-        var m = HotkeyModifiers.None;
-        if (Keyboard.IsKeyDown(Key.LeftCtrl) || Keyboard.IsKeyDown(Key.RightCtrl)) m |= HotkeyModifiers.Ctrl;
-        if (Keyboard.IsKeyDown(Key.LeftAlt) || Keyboard.IsKeyDown(Key.RightAlt)) m |= HotkeyModifiers.Alt;
-        if (Keyboard.IsKeyDown(Key.LeftShift) || Keyboard.IsKeyDown(Key.RightShift)) m |= HotkeyModifiers.Shift;
-        if (Keyboard.IsKeyDown(Key.LWin) || Keyboard.IsKeyDown(Key.RWin)) m |= HotkeyModifiers.Win;
-        return m;
+        _recording?.Dispose();
+        _recording = null;
     }
 
-    private void CopilotButton_Click(object sender, RoutedEventArgs e)
+    protected override void OnClosed(EventArgs e)
     {
-        HotkeyGesture.TryParse("Copilot", out _gesture);
-        HotkeyBox.Text = _gesture.Display;
+        StopRecording();
+        base.OnClosed(e);
     }
+
+    // IsCancel alone only closes windows opened with ShowDialog.
+    private void Cancel_Click(object sender, RoutedEventArgs e) => Close();
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
