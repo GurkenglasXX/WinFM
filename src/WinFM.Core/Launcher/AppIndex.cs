@@ -11,7 +11,10 @@ public interface IAppSource
 
 public sealed class AppIndex(IAppSource source)
 {
-    private IReadOnlyList<AppEntry>? _apps;
+    private volatile IReadOnlyList<AppEntry>? _apps;
+
+    // Safe to call from a background thread; searches keep using the old list until the new one is ready.
+    public void Reload() => _apps = source.GetApps();
 
     public IReadOnlyList<AppEntry> Search(string query, int max = 8)
     {

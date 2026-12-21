@@ -7,12 +7,26 @@ public class AppIndexTests
     private sealed class FakeSource(params string[] names) : IAppSource
     {
         public int Calls;
+        public string[] Names = names;
 
         public IReadOnlyList<AppEntry> GetApps()
         {
             Calls++;
-            return names.Select(n => new AppEntry(n, "id:" + n)).ToList();
+            return Names.Select(n => new AppEntry(n, "id:" + n)).ToList();
         }
+    }
+
+    [Fact]
+    public void Reload_PicksUpNewlyInstalledApps()
+    {
+        var source = new FakeSource("Notion");
+        var index = new AppIndex(source);
+        index.Search("spotify");
+
+        source.Names = ["Notion", "Spotify"];
+        index.Reload();
+
+        Assert.Equal(["Spotify"], Names(index.Search("spotify")));
     }
 
     private static List<string> Names(IReadOnlyList<AppEntry> apps) => apps.Select(a => a.Name).ToList();

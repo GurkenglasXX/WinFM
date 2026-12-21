@@ -6,6 +6,7 @@ using WinFM.App.Tray;
 using WinFM.Core;
 using WinFM.Core.Capture;
 using WinFM.Core.Hotkeys;
+using WinFM.Core.Launcher;
 using WinFM.Core.Logging;
 using WinFM.Core.Windows;
 
@@ -59,7 +60,9 @@ public partial class App : System.Windows.Application
         _foreground = new ForegroundTracker();
         _foreground.ForegroundChanged += refresher.OnForegroundChanged;
 
-        _overlay = new OverlayWindow(new WindowEnumerator(), Capture, new WindowActivator(new NativeActivationBackend()));
+        var apps = new AppIndex(new ShellAppsFolderSource());
+        Task.Run(apps.Reload).ContinueWith(t => Log.Error("App-Liste laden fehlgeschlagen", t.Exception), TaskContinuationOptions.OnlyOnFaulted);
+        _overlay = new OverlayWindow(new WindowEnumerator(), Capture, new WindowActivator(new NativeActivationBackend()), apps);
         _tray = new TrayIcon(ShowOverview, Shutdown);
 
         if (options.ExitAfter is { } exitAfter)

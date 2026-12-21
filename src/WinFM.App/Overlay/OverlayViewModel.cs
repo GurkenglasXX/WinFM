@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Media;
+using WinFM.Core.Launcher;
 using WinFM.Core.Overview;
 using WinFM.Core.Windows;
 
@@ -21,15 +22,29 @@ internal abstract class Observable : INotifyPropertyChanged
     protected void Raise(string? name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
-internal sealed class Tile(WindowInfo window) : Observable
+internal sealed class Tile : Observable
 {
     private ImageSource? _preview;
     private bool _isSelected;
     private bool _previewIsIcon;
 
-    public WindowInfo Window { get; } = window;
-    public string Title => Window.Title;
-    public string ProcessName => Window.ProcessName;
+    public Tile(WindowInfo window)
+    {
+        Window = window;
+        Title = window.Title;
+    }
+
+    public Tile(AppEntry app)
+    {
+        App = app;
+        Title = app.Name;
+        _previewIsIcon = true;
+    }
+
+    // Exactly one of Window and App is set.
+    public WindowInfo? Window { get; }
+    public AppEntry? App { get; }
+    public string Title { get; }
 
     public ImageSource? Preview
     {
@@ -50,8 +65,9 @@ internal sealed class Tile(WindowInfo window) : Observable
     }
 }
 
-internal sealed class OverlayViewModel : Observable
+internal sealed class OverlayViewModel(Func<string, IReadOnlyList<AppEntry>> searchApps) : Observable
 {
+    private bool _showingApps;
     private List<Tile> _all = [];
     private string _query = string.Empty;
     private int _columns = 1;
@@ -73,6 +89,12 @@ internal sealed class OverlayViewModel : Observable
     {
         get => _columns;
         set => Set(ref _columns, value);
+    }
+
+    public bool ShowingApps
+    {
+        get => _showingApps;
+        private set => Set(ref _showingApps, value);
     }
 
     public Tile? Selected => _selectedIndex >= 0 && _selectedIndex < Visible.Count ? Visible[_selectedIndex] : null;
@@ -106,11 +128,16 @@ internal sealed class OverlayViewModel : Observable
         if (Selected is { } old) old.IsSelected = false;
         Visible.Clear();
         var ranked = _all
-            .Select(t => (Tile: t, Score: WindowQuery.Score(t.Window, _query)))
+            .Select(t => (Tile: t, Score: WindowQuery.Score(t.Window!, _query)))
             .Where(x => x.Score is not null)
             .OrderBy(x => x.Score);
         foreach (var (t, _) in ranked)
             Visible.Add(t);
+
+        var apps = Visible.Count == 0 ? searchApps(_query) : [];
+        foreach (var app in apps)
+            Visible.Add(new Tile(app));
+        ShowingApps = apps.Count > 0;
         _selectedIndex = -1;
         Select(0);
     }

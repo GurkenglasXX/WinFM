@@ -5,6 +5,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WinFM.Core.Capture;
+using WinFM.Core.Launcher;
 using WinFM.Core.Logging;
 using WinFM.Core.Overview;
 using WinFM.Core.Windows;
@@ -15,17 +16,21 @@ internal partial class OverlayWindow : Window
 {
     private const double TileAspect = 1.45;
 
-    private readonly OverlayViewModel _vm = new();
+    private readonly OverlayViewModel _vm;
     private readonly WindowEnumerator _enumerator;
     private readonly WindowCapture _capture;
     private readonly IWindowActivator _activator;
+    private readonly AppIndex _apps;
+    private readonly Dictionary<string, ImageSource> _appIcons = [];
     private CancellationTokenSource? _loading;
 
-    public OverlayWindow(WindowEnumerator enumerator, WindowCapture capture, IWindowActivator activator)
+    public OverlayWindow(WindowEnumerator enumerator, WindowCapture capture, IWindowActivator activator, AppIndex apps)
     {
         _enumerator = enumerator;
         _capture = capture;
         _activator = activator;
+        _apps = apps;
+        _vm = new OverlayViewModel(query => _apps.Search(query));
         InitializeComponent();
         DataContext = _vm;
         _vm.Visible.CollectionChanged += OnVisibleChanged;
@@ -44,11 +49,14 @@ internal partial class OverlayWindow : Window
             return;
         }
 
+        Task.Run(_apps.Reload).ContinueWith(t => Log.Error("App-Liste neu laden fehlgeschlagen", t.Exception),
+            TaskContinuationOptions.OnlyOnFaulted);
+
         var windows = _enumerator.GetSwitchableWindows();
         _capture.Cache.RetainOnly(windows.Select(w => w.Handle));
         _vm.Load(windows);
         foreach (var tile in _vm.All)
-            if (_capture.Cache.TryGet(tile.Window.Handle, out var cached))
+            if (_capture.Cache.TryGet(tile.Window!.Handle, out var cached))
                 tile.Preview = ToBitmap(cached);
 
         PlaceOnMonitorUnderCursor();
@@ -80,7 +88,7 @@ internal partial class OverlayWindow : Window
         {
             await Parallel.ForEachAsync(tiles, options, async (tile, token) =>
             {
-                var result = _capture.Capture(tile.Window.Handle);
+                var result = _capture.Capture(tile.Window!.Handle);
                 if (result.Image is null || result.Source == CaptureSource.Cache && tile.Preview is not null) return;
                 var bmp = ToBitmap(result.Image);
                 bool isIcon = result.Source == CaptureSource.Icon;
@@ -107,6 +115,26 @@ internal partial class OverlayWindow : Window
     {
         UpdateColumns();
         EmptyHint.Visibility = _vm.Visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (e.Action == NotifyCollectionChangedAction.Add)
+            foreach (Tile tile in e.NewItems!)
+                if (tile.App is { } app) LoadAppIcon(tile, app);
+    }
+
+    private void LoadAppIcon(Tile tile, AppEntry app)
+    {
+        if (_appIcons.TryGetValue(app.AppId, out var cached))
+        {
+            tile.Preview = cached;
+            return;
+        }
+        Task.Run(() => AppShell.LoadIcon(app, 128)).ContinueWith(t =>
+        {
+            if (t.IsFaulted) { Log.Error($"Icon für \"{app.Name}\" nicht ladbar", t.Exception); return; }
+            if (t.Result is not { } img) return;
+            var bmp = ToBitmap(img);
+            _appIcons[app.AppId] = bmp;
+            tile.Preview = bmp;
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     private void UpdateColumns()
@@ -158,8 +186,23 @@ internal partial class OverlayWindow : Window
 
     private void ActivateTile(Tile tile)
     {
+        if (tile.App is { } app)
+        {
+            Dismiss();
+            try
+            {
+                AppShell.Launch(app);
+                Log.Info($"Gestartet \"{app.Name}\" ({app.AppId})");
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Start fehlgeschlagen: \"{app.Name}\" ({app.AppId})", ex);
+            }
+            return;
+        }
+
         // Activate before hiding: while the overlay is in front, WinFM may still set the foreground window.
-        var method = _activator.Activate(tile.Window.Handle);
+        var method = _activator.Activate(tile.Window!.Handle);
         Dismiss();
         if (method == ActivationMethod.Failed)
             Log.Error($"Aktivierung fehlgeschlagen: 0x{tile.Window.Handle:X} \"{tile.Title}\"");
