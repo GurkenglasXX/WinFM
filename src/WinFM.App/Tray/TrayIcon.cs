@@ -6,10 +6,11 @@ internal sealed class TrayIcon : IDisposable
 {
     private readonly NotifyIcon _icon;
 
-    public TrayIcon(Action showOverview, Action exit)
+    public TrayIcon(Action showOverview, Action showSettings, Action exit)
     {
         var menu = new ContextMenuStrip();
         menu.Items.Add("Übersicht öffnen", null, (_, _) => showOverview());
+        menu.Items.Add("Einstellungen …", null, (_, _) => showSettings());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Beenden", null, (_, _) => exit());
 

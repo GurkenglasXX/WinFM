@@ -22,6 +22,13 @@ public class StartupOptionsTests
         Assert.True(StartupOptions.Parse(["--show"]).ShowOnStart);
     }
 
+    [Fact]
+    public void SettingsOnStart_IsRecognized()
+    {
+        Assert.True(StartupOptions.Parse(["--settings"]).SettingsOnStart);
+        Assert.False(StartupOptions.Parse([]).SettingsOnStart);
+    }
+
     [Theory]
     [InlineData("--exit-after")]
     [InlineData("--exit-after", "abc")]

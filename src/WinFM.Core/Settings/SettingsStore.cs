@@ -13,7 +13,12 @@ public sealed class AppSettings
 
 public sealed class SettingsStore(string path)
 {
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+    // Relaxed escaping keeps "+" readable for people editing the file by hand; it is never embedded in HTML.
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
 
     public static string DefaultPath =>
         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WinFM", "settings.json");

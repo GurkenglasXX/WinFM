@@ -22,7 +22,7 @@ internal partial class OverlayWindow : Window
     private readonly IWindowActivator _activator;
     private readonly AppIndex _apps;
     private readonly Dictionary<string, ImageSource> _appIcons = [];
-    private readonly Key _launcherKey;
+    private Key _launcherKey;
     private CancellationTokenSource? _loading;
 
     public OverlayWindow(WindowEnumerator enumerator, WindowCapture capture, IWindowActivator activator, AppIndex apps, Key launcherKey)
@@ -31,12 +31,10 @@ internal partial class OverlayWindow : Window
         _capture = capture;
         _activator = activator;
         _apps = apps;
-        _launcherKey = launcherKey;
         _vm = new OverlayViewModel(query => _apps.Search(query));
         InitializeComponent();
         DataContext = _vm;
-        string appsHint = IsArrow(launcherKey) ? $"{KeyName(launcherKey)} am Rand: Apps" : $"{KeyName(launcherKey)}: Apps";
-        Footer.Text = $"Pfeiltasten: auswählen · Enter: wechseln / starten · {appsHint} · Esc: Filter leeren / schließen";
+        SetLauncherKey(launcherKey);
         _vm.Visible.CollectionChanged += OnVisibleChanged;
         TileList.SizeChanged += (_, _) => UpdateColumns();
         SearchBox.TextChanged += (_, _) =>
@@ -175,6 +173,13 @@ internal partial class OverlayWindow : Window
                 return;
         }
         e.Handled = true;
+    }
+
+    public void SetLauncherKey(Key key)
+    {
+        _launcherKey = key;
+        string appsHint = IsArrow(key) ? $"{KeyName(key)} am Rand: Apps" : $"{KeyName(key)}: Apps";
+        Footer.Text = $"Pfeiltasten: auswählen · Enter: wechseln / starten · {appsHint} · Esc: Filter leeren / schließen";
     }
 
     private static bool IsArrow(Key key) => key is Key.Left or Key.Right or Key.Up or Key.Down;

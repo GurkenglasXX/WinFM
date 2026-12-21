@@ -32,6 +32,14 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void SavedFile_IsReadableByHand()
+    {
+        new SettingsStore(File).Save(new AppSettings { Hotkey = "Ctrl+Alt+K" });
+
+        Assert.Contains("\"Ctrl+Alt+K\"", System.IO.File.ReadAllText(File));
+    }
+
+    [Fact]
     public void CorruptFile_GivesDefaults()
     {
         Directory.CreateDirectory(_dir);

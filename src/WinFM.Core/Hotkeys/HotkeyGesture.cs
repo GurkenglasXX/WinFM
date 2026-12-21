@@ -31,6 +31,15 @@ public sealed record HotkeyGesture(HotkeyModifiers Modifiers, uint Vk)
         string.Join('+', ModifierNames.Where(m => Modifiers.HasFlag(m.Flag)).Select(m => m.Display)
             .Append(DisplayNames.TryGetValue(Vk, out var d) ? d : KeyNames.First(k => k.Value == Vk).Key));
 
+    // For recording a hotkey from a key press. Plain keys are rejected so Tab, Enter and typing keep working;
+    // F13–F24 are allowed alone because no keyboard types with them.
+    public static HotkeyGesture? FromKey(uint vk, HotkeyModifiers modifiers)
+    {
+        if (!KeyNames.ContainsValue(vk)) return null;
+        if (modifiers == HotkeyModifiers.None && vk is < 0x7C or > 0x87) return null;
+        return new HotkeyGesture(modifiers, vk);
+    }
+
     public static bool TryParse(string text, out HotkeyGesture gesture)
     {
         gesture = Default;

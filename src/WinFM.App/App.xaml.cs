@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using WinFM.App.Overlay;
+using WinFM.App.SettingsUi;
 using WinFM.App.Tray;
 using WinFM.Core;
 using WinFM.Core.Capture;
@@ -21,6 +22,10 @@ public partial class App : System.Windows.Application
     private TrayIcon? _tray;
     private ForegroundTracker? _foreground;
     private OverlayWindow? _overlay;
+    private SettingsWindow? _settingsWindow;
+    private DispatcherTimer? _hotkeyRetry;
+    private readonly SettingsStore _settingsStore = new(SettingsStore.DefaultPath);
+    private AppSettings _settings = new();
 
     internal WindowCapture Capture { get; } = new(new GdiCaptureBackend(), new CaptureCache());
 
@@ -47,9 +52,9 @@ public partial class App : System.Windows.Application
         _messageWindow = new HwndSource(new HwndSourceParameters("WinFM.Messages") { ParentWindow = new nint(-3), WindowStyle = 0 });
         _messageWindow.AddHook(WndProc);
 
-        var settings = new SettingsStore(SettingsStore.DefaultPath).Load();
-        _tray = new TrayIcon(ShowOverview, Shutdown);
-        SetUpHotkey(settings.Hotkey);
+        _settings = _settingsStore.Load();
+        _tray = new TrayIcon(ShowOverview, ShowSettings, Shutdown);
+        SetUpHotkey(_settings.Hotkey);
 
         var refresher = new CacheRefresher(Capture,
             runSoon: a => Task.Run(a),
@@ -59,12 +64,7 @@ public partial class App : System.Windows.Application
 
         var apps = new AppIndex(new ShellAppsFolderSource());
         Task.Run(apps.Reload).ContinueWith(t => Log.Error("App-Liste laden fehlgeschlagen", t.Exception), TaskContinuationOptions.OnlyOnFaulted);
-        if (!Enum.TryParse<System.Windows.Input.Key>(settings.LauncherKey, ignoreCase: true, out var launcherKey))
-        {
-            Log.Error($"Unbekannte LauncherKey \"{settings.LauncherKey}\" in den Einstellungen, nehme Down.");
-            launcherKey = System.Windows.Input.Key.Down;
-        }
-        _overlay = new OverlayWindow(new WindowEnumerator(), Capture, new WindowActivator(new NativeActivationBackend()), apps, launcherKey);
+        _overlay = new OverlayWindow(new WindowEnumerator(), Capture, new WindowActivator(new NativeActivationBackend()), apps, ParseLauncherKey(_settings.LauncherKey));
 
         if (options.ExitAfter is { } exitAfter)
         {
@@ -74,6 +74,49 @@ public partial class App : System.Windows.Application
         }
 
         if (options.ShowOnStart) ShowOverview();
+        if (options.SettingsOnStart) ShowSettings();
+    }
+
+    private static System.Windows.Input.Key ParseLauncherKey(string text)
+    {
+        if (Enum.TryParse<System.Windows.Input.Key>(text, ignoreCase: true, out var key)) return key;
+        Log.Error($"Unbekannte LauncherKey \"{text}\" in den Einstellungen, nehme Down.");
+        return System.Windows.Input.Key.Down;
+    }
+
+    private void ShowSettings()
+    {
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.Activate();
+            return;
+        }
+
+        // While recording, the current hotkey must not open the overview or swallow keys.
+        StopHotkey();
+        _settingsWindow = new SettingsWindow(_settings, new Autostart(), Environment.ProcessPath!);
+        _settingsWindow.Closed += (_, _) =>
+        {
+            if (_settingsWindow.Result is { } result)
+            {
+                _settings = result;
+                _settingsStore.Save(result);
+                _overlay?.SetLauncherKey(ParseLauncherKey(result.LauncherKey));
+                Log.Info($"Einstellungen gespeichert: Hotkey {result.Hotkey}, LauncherKey {result.LauncherKey}.");
+            }
+            _settingsWindow = null;
+            SetUpHotkey(_settings.Hotkey);
+        };
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
+    }
+
+    private void StopHotkey()
+    {
+        _hotkeyRetry?.Stop();
+        _hotkeyRetry = null;
+        _hotkey?.Dispose();
+        _hotkey = null;
     }
 
     private void SetUpHotkey(string text)
@@ -109,14 +152,15 @@ public partial class App : System.Windows.Application
         Log.Error($"Hotkey {gesture.Display} ist belegt, versuche es alle 5 s erneut.");
         _tray!.SetStatus($"WinFM – {gesture.Display} ist belegt, warte …");
         _tray.Notify("WinFM", $"{gesture.Display} ist von einem anderen Programm belegt. WinFM versucht es weiter.");
-        var retry = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        retry.Tick += (_, _) =>
+        _hotkeyRetry = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _hotkeyRetry.Tick += (_, _) =>
         {
             if (!registered.Register()) return;
-            retry.Stop();
+            _hotkeyRetry?.Stop();
+            _hotkeyRetry = null;
             HotkeyReady(gesture, "RegisterHotKey, nach erneutem Versuch");
         };
-        retry.Start();
+        _hotkeyRetry.Start();
     }
 
     private void HotkeyReady(HotkeyGesture gesture, string via)

@@ -1,0 +1,34 @@
+<Window x:Class="WinFM.App.SettingsUi.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:ClassModifier="internal"
+        Title="WinFM – Einstellungen"
+        SizeToContent="WidthAndHeight" ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI" FontSize="14">
+    <StackPanel Margin="20" Width="440">
+        <TextBlock Text="Hotkey für die Übersicht" FontWeight="SemiBold" />
+        <DockPanel Margin="0,6,0,0">
+            <Button x:Name="CopilotButton" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="10,2"
+                    Content="Copilot-Taste" Click="CopilotButton_Click" />
+            <TextBox x:Name="HotkeyBox" IsReadOnly="True" IsReadOnlyCaretVisible="False" Padding="4,3"
+                     PreviewKeyDown="HotkeyBox_PreviewKeyDown" />
+        </DockPanel>
+        <TextBlock Margin="0,4,0,0" FontSize="12" Foreground="#FF6B6F78" TextWrapping="Wrap"
+                   Text="Ins Feld klicken und die Kombination drücken. Kombinationen mit der Win-Taste laufen über einen Tastatur-Hook, der bei Admin-Fenstern im Vordergrund nicht greift." />
+
+        <TextBlock Margin="0,18,0,0" Text="Taste für den App-Modus" FontWeight="SemiBold" />
+        <ComboBox x:Name="LauncherKeyBox" Margin="0,6,0,0">
+            <ComboBoxItem Tag="Down" Content="↓ – in der untersten Fensterreihe" />
+            <ComboBoxItem Tag="Right" Content="→ – in der letzten Fensterspalte" />
+            <ComboBoxItem Tag="Tab" Content="Tab – sofort" />
+        </ComboBox>
+
+        <CheckBox x:Name="AutostartBox" Margin="0,18,0,0" Content="Mit Windows starten" />
+        <CheckBox Margin="0,8,0,0" IsEnabled="False" Content="Virtuelle Desktops (kommt in Stufe 3)" />
+
+        <StackPanel Margin="0,22,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Width="100" Padding="0,3" IsDefault="True" Content="Speichern" Click="Save_Click" />
+            <Button Width="100" Padding="0,3" Margin="8,0,0,0" IsCancel="True" Content="Abbrechen" />
+        </StackPanel>
+    </StackPanel>
+</Window>

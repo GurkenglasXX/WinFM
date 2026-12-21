@@ -1,6 +1,6 @@
 # WinFM – Stand
 
-## Stufe 1: Fenster-Overview (zur Abnahme, 21.12.2026)
+## Stufe 1: Fenster-Overview (abgenommen 21.12.2026)
 
 Getestet auf Windows 11 Pro 24H2, Build 26100.1742, .NET-Desktop-Runtime 8.0.27.
 
@@ -20,9 +20,7 @@ Getestet auf Windows 11 Pro 24H2, Build 26100.1742, .NET-Desktop-Runtime 8.0.27.
 - Log: `%LocalAppData%\WinFM\log.txt`.
 
 ### Einschränkungen / bekannt
-- Die Copilot-Taste lässt sich nicht direkt belegen, weil die Shell die Kombination hält.
-  Workaround: Die Taste in PowerToys Keyboard Manager auf `Strg+Alt+Leertaste` umlegen.
-  Ein eigener Low-Level-Hook ist für Stufe 2 vorgesehen, aber nur auf Wunsch.
+- Die Copilot-Taste lässt sich per `RegisterHotKey` nicht belegen, weil die Shell die Kombination hält. Gelöst in Stufe 2 mit dem eigenen Tastatur-Hook.
 - Die UWP-Kachel „Einstellungen“ zeigt weder Vorschau noch Icon (App vermutlich angehalten; kein Paket-Logo-Fallback).
 - Fenster mit erhöhten Rechten (als Administrator gestartet, z. B. Task-Manager, LocalSend) blockiert Windows für WinFM ohne Admin-Rechte (UIPI).
   Bei der Abnahme bestätigt, Entscheidung: vorerst so lassen.
@@ -48,6 +46,74 @@ Getestet auf Windows 11 Pro 24H2, Build 26100.1742, .NET-Desktop-Runtime 8.0.27.
 4. Tippfehler wie `nootion` oder `visul stduio`, dann Enter: Kommt das richtige Fenster nach vorne?
 5. Ein als Administrator gestartetes Fenster auswählen: Wird es aktiviert oder nicht (Log prüfen)?
 6. Esc und ein Klick daneben schließen die Übersicht. Ein zweiter Druck auf den Hotkey schließt sie auch.
+
+## Stufe 2: Launcher, Einstellungen, eigener Hotkey (zur Abnahme, 21.12.2026)
+
+### Funktioniert
+- **App starten:** Passt kein offenes Fenster, zeigt die Übersicht App-Kacheln mit Icon („Keine passenden Fenster – App starten:“).
+  Enter oder Klick startet die App über `explorer shell:AppsFolder\<ID>`.
+  - Grundlage ist dieselbe Liste wie „Alle Apps“ im Startmenü: Win32-Programme, Store-Apps und Browser-Web-Apps (z. B. Notion als Brave-App).
+  - Der Start läuft ohne Admin-Rechte.
+  - Die Liste lädt beim Start und bei jedem Öffnen der Übersicht im Hintergrund neu (bei dir 252 Apps, 300–500 ms).
+- **Gleiche Fehlertoleranz** für Fenster und Apps (`FuzzyMatcher`).
+  Apps werden gerankt nach Fehlerzahl, dann Treffer am Wortanfang vor Treffer mitten im Wort, dann kürzerer Name.
+- **App-Modus per Taste:** Passen Fenster, die man nicht meint (z. B. ein Terminal mit „notion“ im Titel), wechselt die Umschalttaste zu den App-Treffern für denselben Suchbegriff.
+  - Standard ist ↓, und eine Pfeiltaste wechselt nur am Rand des Rasters. Tab wechselt sofort.
+  - ↑ aus der obersten Reihe führt zurück.
+- **Schließen-Kreuz** auf der ausgewählten Fensterkachel (rot beim Darüberfahren). Es schickt `WM_CLOSE` wie das Kreuz in der Titelleiste.
+  Fragt die App vorher nach, erscheint ihr Dialog wie gewohnt. Die Kachel verschwindet, sobald das Fenster weg ist.
+- **Hotkey frei wählbar:**
+  - Ohne Win-Taste nutzt WinFM `RegisterHotKey`.
+    Ist die Kombination belegt, versucht WinFM es alle 5 s erneut, mit Tray-Hinweis. Das Anmelden löst dabei nichts aus.
+  - Mit Win-Taste, auch für die Copilot-Taste (= Win+Umschalt+F23), nutzt WinFM einen eigenen Tastatur-Hook (`WH_KEYBOARD_LL`).
+    Er schluckt die Kombination, eine Dummy-Taste verhindert das Startmenü.
+    Da der Hook kein Vordergrundrecht bekommt, holt sich die Übersicht über die Aktivierungskette nach vorne.
+- **Einstellungen** (Tray → „Einstellungen …“ oder Start mit `--settings`):
+  - Hotkey per Tastendruck aufnehmen, oder per Knopf „Copilot-Taste“.
+  - Umschalttaste für den App-Modus.
+  - „Mit Windows starten“ (`HKCU\…\Run`).
+  - Platzhalter „Virtuelle Desktops“.
+  Gespeichert wird in `%AppData%\WinFM\settings.json`, alles gilt sofort, ohne Neustart.
+  Solange das Fenster offen ist, ist der Hotkey ausgesetzt.
+
+### Einschränkungen / bekannt
+- Admin-Fenster (UIPI): Der Tastatur-Hook sieht keine Tasten, solange ein Admin-Fenster im Vordergrund ist. Mit `RegisterHotKey` funktioniert der Hotkey dort weiterhin.
+  Schließen per Kreuz, Aktivieren und Vorschau von Admin-Fenstern bleiben blockiert, wie in Stufe 1. Lösung: UIAccess, siehe unten.
+- Nutzt du die Copilot-Taste als Hotkey, muss eine Zuordnung von F23 in PowerToys Keyboard Manager entfernt werden (derzeit F23 → Play/Pause).
+- Die Startmenü-Liste enthält auch Weblinks und Deinstallationsprogramme. Sie werden nicht ausgefiltert.
+- Die Copilot-Taste selbst lässt sich im Aufnahmefeld nicht aufnehmen, weil die Shell sie vorher abfängt. Dafür gibt es den Knopf „Copilot-Taste“.
+
+### UIAccess (nicht umgesetzt, zur Entscheidung)
+Mit `uiAccess="true"` im Manifest darf eine Anwendung ohne Admin-Rechte die UIPI-Sperre umgehen.
+Bildschirmlupe und Sprachausgabe nutzen das. Für WinFM hieße das:
+- Admin-Fenster ließen sich aktivieren, wiederherstellen und schließen, und die Vorschau per `PrintWindow` ginge auch dort.
+- Der Hook sähe Tasten auch über Admin-Fenstern.
+
+Voraussetzungen (Windows erzwingt sie, sonst startet die EXE nicht):
+1. Die EXE ist mit einem Code-Signing-Zertifikat signiert, dem der Rechner vertraut.
+   Intern genügt ein selbst erstelltes Zertifikat in `LocalMachine\Root` und `LocalMachine\TrustedPublisher`.
+2. Die EXE liegt an einem geschützten Ort, z. B. `C:\Program Files\WinFM\`.
+3. Daraus folgt: Für jeden Build sind signieren und installieren nötig, beides mit Admin-Rechten.
+   Das Entwickeln läuft weiter ohne UIAccess. Eine Release-Variante mit Manifest-Schalter und Installationsskript wäre der Weg.
+
+### Automatisch getestet
+- 128 Unit-Tests (`dotnet test`), neu dazu: FuzzyMatcher/AppIndex, Hotkey-Parser und -Matcher, Einstellungen, Autostart, Startoptionen.
+- Sandbox-Szenarien, neu dazu:
+  - `launcher`: Tippfehler → App startet.
+  - `modes`: ↓/↑ App-Modus, Start, Schließen-Kreuz.
+  - `hotkey-retry`: belegter Hotkey, danach übernommen.
+  - `hotkey-hook`: Win+Umschalt+F23, kein Startmenü.
+  - `settings`: Hotkey aufnehmen, Umschalttaste, Autostart, sofort wirksam.
+
+### Bitte manuell testen
+1. WinFM beenden, `dotnet build`, neu starten.
+2. Tray → „Einstellungen …“: Strg+Alt+Leertaste neu aufnehmen, speichern, Hotkey prüfen.
+3. In PowerToys die F23-Zuordnung entfernen, in den Einstellungen „Copilot-Taste“ wählen, speichern. Copilot-Taste drücken: Die Übersicht kommt, Copilot und Startmenü nicht.
+4. Mit dem Copilot-Hotkey und einem Admin-Fenster im Vordergrund (Task-Manager): Erwartet ist, dass nichts passiert (UIPI).
+5. Eine geschlossene App mit Tippfehler suchen (z. B. `nootion`), Enter: Sie startet.
+6. Mit einem Fenster, das zum Suchbegriff passt: ↓ in der untersten Reihe führt zu den Apps, ↑ zurück.
+7. Ein Fenster per Kreuz schließen, auch eines mit ungespeicherten Änderungen: Der Speichern-Dialog der App muss erscheinen.
+8. „Mit Windows starten“ setzen, abmelden und anmelden.
 
 ## Selbsttests in der Windows Sandbox
 ```powershell

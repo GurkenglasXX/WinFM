@@ -54,6 +54,53 @@ public class HotkeyGestureTests
     }
 
     [Fact]
+    public void FromKey_TakesCombinationWithModifier()
+    {
+        Assert.Equal(new HotkeyGesture(HotkeyModifiers.Ctrl | HotkeyModifiers.Alt, 0x4B),
+            HotkeyGesture.FromKey(0x4B, HotkeyModifiers.Ctrl | HotkeyModifiers.Alt));
+    }
+
+    [Fact]
+    public void FromKey_TakesHighFunctionKeyAlone()
+    {
+        Assert.Equal(new HotkeyGesture(HotkeyModifiers.None, 0x86), HotkeyGesture.FromKey(0x86, HotkeyModifiers.None));
+    }
+
+    [Theory]
+    [InlineData(0x0D)]
+    [InlineData(0x09)]
+    [InlineData(0x41)]
+    public void FromKey_RejectsPlainKeys(uint vk)
+    {
+        Assert.Null(HotkeyGesture.FromKey(vk, HotkeyModifiers.None));
+    }
+
+    [Theory]
+    [InlineData(0x11)]
+    [InlineData(0xA2)]
+    [InlineData(0x5B)]
+    [InlineData(0x10)]
+    public void FromKey_RejectsModifierKeyItself(uint vk)
+    {
+        Assert.Null(HotkeyGesture.FromKey(vk, HotkeyModifiers.Ctrl));
+    }
+
+    [Fact]
+    public void FromKey_RejectsUnknownKey()
+    {
+        Assert.Null(HotkeyGesture.FromKey(0xBA, HotkeyModifiers.Ctrl));
+    }
+
+    [Fact]
+    public void ToString_CanBeParsedBack()
+    {
+        var g = new HotkeyGesture(HotkeyModifiers.Win | HotkeyModifiers.Shift, 0x86);
+
+        Assert.True(HotkeyGesture.TryParse(g.ToString(), out var back));
+        Assert.Equal(g, back);
+    }
+
+    [Fact]
     public void NeedsHook_OnlyWithWinModifier()
     {
         Assert.False(new HotkeyGesture(HotkeyModifiers.Ctrl | HotkeyModifiers.Alt, 0x20).NeedsHook);
