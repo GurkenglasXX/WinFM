@@ -487,3 +487,6 @@ $RECYCLE.BIN/
 
 # Projektordner WinFM.App nicht vom Muster *.app erfassen
 !src/WinFM.App/
+
+# Sandbox-Testlaeufe
+artifacts/
