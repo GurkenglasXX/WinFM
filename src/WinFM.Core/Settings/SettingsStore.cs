@@ -6,6 +6,9 @@ public sealed class AppSettings
 {
     // Name of a WPF Key. Down only switches from the bottom row, other keys switch at once.
     public string LauncherKey { get; set; } = "Down";
+
+    // e.g. "Ctrl+Alt+Space", "Win+Shift+K" or "Copilot"; combinations with Win use the keyboard hook.
+    public string Hotkey { get; set; } = "Ctrl+Alt+Space";
 }
 
 public sealed class SettingsStore(string path)

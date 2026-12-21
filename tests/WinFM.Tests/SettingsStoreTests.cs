@@ -18,6 +18,7 @@ public sealed class SettingsStoreTests : IDisposable
         var settings = new SettingsStore(File).Load();
 
         Assert.Equal("Down", settings.LauncherKey);
+        Assert.Equal("Ctrl+Alt+Space", settings.Hotkey);
     }
 
     [Fact]

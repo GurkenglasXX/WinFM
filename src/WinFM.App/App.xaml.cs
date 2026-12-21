@@ -17,7 +17,7 @@ public partial class App : System.Windows.Application
 {
     private Mutex? _singleInstance;
     private HwndSource? _messageWindow;
-    private RegisterHotkeyService? _hotkey;
+    private IHotkeyService? _hotkey;
     private TrayIcon? _tray;
     private ForegroundTracker? _foreground;
     private OverlayWindow? _overlay;
@@ -47,13 +47,9 @@ public partial class App : System.Windows.Application
         _messageWindow = new HwndSource(new HwndSourceParameters("WinFM.Messages") { ParentWindow = new nint(-3), WindowStyle = 0 });
         _messageWindow.AddHook(WndProc);
 
-        _hotkey = new RegisterHotkeyService(_messageWindow.Handle,
-            RegisterHotkeyService.MOD_CONTROL | RegisterHotkeyService.MOD_ALT, RegisterHotkeyService.VK_SPACE);
-        _hotkey.Pressed += (_, _) => OnHotkey();
-        if (_hotkey.Register())
-            Log.Info("Hotkey Strg+Alt+Leertaste registriert.");
-        else
-            Log.Error("Hotkey Strg+Alt+Leertaste konnte nicht registriert werden (bereits belegt?).");
+        var settings = new SettingsStore(SettingsStore.DefaultPath).Load();
+        _tray = new TrayIcon(ShowOverview, Shutdown);
+        SetUpHotkey(settings.Hotkey);
 
         var refresher = new CacheRefresher(Capture,
             runSoon: a => Task.Run(a),
@@ -63,14 +59,12 @@ public partial class App : System.Windows.Application
 
         var apps = new AppIndex(new ShellAppsFolderSource());
         Task.Run(apps.Reload).ContinueWith(t => Log.Error("App-Liste laden fehlgeschlagen", t.Exception), TaskContinuationOptions.OnlyOnFaulted);
-        var settings = new SettingsStore(SettingsStore.DefaultPath).Load();
         if (!Enum.TryParse<System.Windows.Input.Key>(settings.LauncherKey, ignoreCase: true, out var launcherKey))
         {
             Log.Error($"Unbekannte LauncherKey \"{settings.LauncherKey}\" in den Einstellungen, nehme Down.");
             launcherKey = System.Windows.Input.Key.Down;
         }
         _overlay = new OverlayWindow(new WindowEnumerator(), Capture, new WindowActivator(new NativeActivationBackend()), apps, launcherKey);
-        _tray = new TrayIcon(ShowOverview, Shutdown);
 
         if (options.ExitAfter is { } exitAfter)
         {
@@ -82,9 +76,58 @@ public partial class App : System.Windows.Application
         if (options.ShowOnStart) ShowOverview();
     }
 
+    private void SetUpHotkey(string text)
+    {
+        if (!HotkeyGesture.TryParse(text, out var gesture))
+        {
+            Log.Error($"Unbekannter Hotkey \"{text}\" in den Einstellungen, nehme {HotkeyGesture.Default.Display}.");
+            gesture = HotkeyGesture.Default;
+        }
+
+        if (gesture.NeedsHook)
+        {
+            var hook = new LowLevelHookHotkeyService(gesture);
+            hook.Pressed += (_, _) => Dispatcher.BeginInvoke(OnHotkey);
+            _hotkey = hook;
+            if (hook.Register())
+                HotkeyReady(gesture, "Tastatur-Hook");
+            else
+                Log.Error($"Tastatur-Hook für {gesture.Display} konnte nicht installiert werden.");
+            return;
+        }
+
+        var registered = new RegisterHotkeyService(_messageWindow!.Handle, (uint)gesture.Modifiers, gesture.Vk);
+        registered.Pressed += (_, _) => OnHotkey();
+        _hotkey = registered;
+        if (registered.Register())
+        {
+            HotkeyReady(gesture, "RegisterHotKey");
+            return;
+        }
+
+        // Another program holds the combination. Registering again triggers nothing; it simply succeeds once the combination is free.
+        Log.Error($"Hotkey {gesture.Display} ist belegt, versuche es alle 5 s erneut.");
+        _tray!.SetStatus($"WinFM – {gesture.Display} ist belegt, warte …");
+        _tray.Notify("WinFM", $"{gesture.Display} ist von einem anderen Programm belegt. WinFM versucht es weiter.");
+        var retry = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        retry.Tick += (_, _) =>
+        {
+            if (!registered.Register()) return;
+            retry.Stop();
+            HotkeyReady(gesture, "RegisterHotKey, nach erneutem Versuch");
+        };
+        retry.Start();
+    }
+
+    private void HotkeyReady(HotkeyGesture gesture, string via)
+    {
+        Log.Info($"Hotkey {gesture.Display} registriert ({via}).");
+        _tray!.SetStatus($"WinFM – {gesture.Display}");
+    }
+
     private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
-        if (_hotkey?.ProcessMessage(msg, wParam) == true) handled = true;
+        if (_hotkey is RegisterHotkeyService registered && registered.ProcessMessage(msg, wParam)) handled = true;
         return 0;
     }
 

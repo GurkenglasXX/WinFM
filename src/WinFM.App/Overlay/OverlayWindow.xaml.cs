@@ -66,9 +66,11 @@ internal partial class OverlayWindow : Window
         PlaceOnMonitorUnderCursor();
         Show();
         WindowState = WindowState.Maximized;
+        // Opened from the keyboard hook, WinFM has no foreground right (unlike WM_HOTKEY), so plain Activate() fails silently.
+        var method = _activator.Activate(new WindowInteropHelper(this).Handle);
         Activate();
         SearchBox.Focus();
-        Log.Info($"Übersicht geöffnet, {windows.Count} Fenster.");
+        Log.Info($"Übersicht geöffnet, {windows.Count} Fenster ({method}).");
 
         _loading?.Cancel();
         _loading = new CancellationTokenSource();
