@@ -9,6 +9,9 @@ public sealed class AppSettings
 
     // e.g. "Ctrl+Alt+Space", "Win+Shift+K" or "Copilot"; combinations with Win use the keyboard hook.
     public string Hotkey { get; set; } = "Ctrl+Alt+Space";
+
+    // Opens the only remaining hit while typing, without Enter.
+    public bool OpenSingleHit { get; set; }
 }
 
 public sealed class SettingsStore(string path)

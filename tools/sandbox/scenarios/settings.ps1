@@ -36,19 +36,20 @@ Invoke-Probe 'activate.txt' @('activate', 'Einstellungen')
 Start-Sleep -Seconds 1
 Invoke-Probe 'shot-1.txt' @('screenshot', (Join-Path $OutDir '1-settings.png'))
 
-# Focus starts in the hotkey field; tab order: hotkey, app-mode key, autostart.
+# Focus starts in the hotkey field; tab order: hotkey, app-mode key, single hit, autostart.
 Invoke-Probe 'keys-copilot.txt' @('sendkeys', 'win+shift+f23')
 Start-Sleep -Seconds 2
 Invoke-Probe 'shot-copilot.txt' @('screenshot', (Join-Path $OutDir '1b-copilot.png'))
 Invoke-Probe 'keys-record.txt' @('sendkeys', 'ctrl+alt+k')
 Start-Sleep -Seconds 1
-Invoke-Probe 'keys-launcher.txt' @('sendkeys', 'tab', 'down', 'tab', 'space')
+Invoke-Probe 'keys-launcher.txt' @('sendkeys', 'tab', 'down', 'tab', 'space', 'tab', 'space')
 Start-Sleep -Seconds 1
 Invoke-Probe 'shot-2.txt' @('screenshot', (Join-Path $OutDir '2-edited.png'))
 Invoke-Probe 'keys-save.txt' @('sendkeys', 'enter')
 Start-Sleep -Seconds 2
 
 Copy-Item (Join-Path $env:APPDATA 'WinFM\settings.json') (Join-Path $OutDir 'settings.json')
+if (-not (Get-Content (Join-Path $OutDir 'settings.json') -Raw | ConvertFrom-Json).OpenSingleHit) { throw 'OpenSingleHit not saved' }
 & reg.exe query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' /v WinFM *> (Join-Path $OutDir 'autostart.txt')
 
 # The new hotkey works right away.

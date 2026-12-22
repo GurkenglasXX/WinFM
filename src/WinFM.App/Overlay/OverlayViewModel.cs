@@ -78,14 +78,20 @@ internal sealed class OverlayViewModel(Func<string, IReadOnlyList<AppEntry>> sea
 
     public ObservableCollection<Tile> Visible { get; } = [];
 
+    public bool OpenSingleHit { get; set; }
+
+    public event Action<Tile>? SingleHitFound;
+
     public string Query
     {
         get => _query;
         set
         {
+            string previous = _query;
             if (value.Length == 0) _appMode = false;
             Set(ref _query, value);
             ApplyFilter();
+            OpenIfSingleHit(previous);
         }
     }
 
@@ -136,6 +142,7 @@ internal sealed class OverlayViewModel(Func<string, IReadOnlyList<AppEntry>> sea
         if (_appMode || string.IsNullOrWhiteSpace(_query)) return false;
         _appMode = true;
         ApplyFilter();
+        OpenIfSingleHit(previousQuery: string.Empty);
         return true;
     }
 
@@ -164,6 +171,11 @@ internal sealed class OverlayViewModel(Func<string, IReadOnlyList<AppEntry>> sea
         if (Selected is { } old) old.IsSelected = false;
         _selectedIndex = Visible.Count == 0 ? -1 : Math.Clamp(index, 0, Visible.Count - 1);
         if (Selected is { } now) now.IsSelected = true;
+    }
+
+    private void OpenIfSingleHit(string previousQuery)
+    {
+        if (OpenSingleHit && SingleHit.ShouldOpen(previousQuery, _query, Visible.Count)) SingleHitFound?.Invoke(Visible[0]);
     }
 
     private void ApplyFilter()

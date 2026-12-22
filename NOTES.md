@@ -60,6 +60,11 @@ Getestet auf Windows 11 Pro 24H2, Build 26100.1742, .NET-Desktop-Runtime 8.0.27.
 - **App-Modus per Taste:** Passen Fenster, die man nicht meint (z. B. ein Terminal mit „notion“ im Titel), wechselt die Umschalttaste zu den App-Treffern für denselben Suchbegriff.
   - Standard ist ↓, und eine Pfeiltaste wechselt nur am Rand des Rasters. Tab wechselt sofort.
   - ↑ aus der obersten Reihe führt zurück.
+- **Einzigen Treffer ohne Enter öffnen** (Einstellung, standardmäßig aus; Nachtrag 22.12.2026): Bleibt beim Tippen genau ein Treffer übrig,
+  wechselt WinFM sofort zu dem Fenster oder startet die App. Das gilt auch, wenn nach dem Wechsel in den App-Modus nur eine App übrig ist.
+  - Beim Löschen von Zeichen und bei leerem Suchfeld öffnet sich nichts.
+  - Es gibt bewusst keine Tipp-Pause: Wer weitertippt, tippt in das geöffnete Fenster.
+  - Offene Fenster haben Vorrang vor Apps, auch wenn der Suchbegriff nur zufällig im Titel steht.
 - **Schließen-Kreuz** auf der ausgewählten Fensterkachel (rot beim Darüberfahren). Es schickt `WM_CLOSE` wie das Kreuz in der Titelleiste.
   Fragt die App vorher nach, erscheint ihr Dialog wie gewohnt. Die Kachel verschwindet, sobald das Fenster weg ist.
 - **Hotkey frei wählbar:**
@@ -71,6 +76,7 @@ Getestet auf Windows 11 Pro 24H2, Build 26100.1742, .NET-Desktop-Runtime 8.0.27.
 - **Einstellungen** (Tray → „Einstellungen …“ oder Start mit `--settings`):
   - Hotkey per Tastendruck aufnehmen, auch Win-Kombinationen und die Copilot-Taste. Solange das Feld den Fokus hat, läuft dafür der Tastatur-Hook.
   - Umschalttaste für den App-Modus.
+  - „Einzigen Treffer ohne Enter öffnen“.
   - „Mit Windows starten“ (`HKCU\…\Run`).
   - Platzhalter „Virtuelle Desktops“.
   Gespeichert wird in `%AppData%\WinFM\settings.json`, alles gilt sofort, ohne Neustart.
@@ -96,10 +102,11 @@ Voraussetzungen (Windows erzwingt sie, sonst startet die EXE nicht):
    Das Entwickeln läuft weiter ohne UIAccess. Eine Release-Variante mit Manifest-Schalter und Installationsskript wäre der Weg.
 
 ### Automatisch getestet
-- 135 Unit-Tests (`dotnet test`), neu dazu: FuzzyMatcher/AppIndex, Hotkey-Parser und -Matcher, Einstellungen, Autostart, Startoptionen.
+- 141 Unit-Tests (`dotnet test`), neu dazu: FuzzyMatcher/AppIndex, Hotkey-Parser und -Matcher, Einstellungen, Autostart, Startoptionen.
 - Sandbox-Szenarien, neu dazu:
   - `launcher`: Tippfehler → App startet.
   - `modes`: ↓/↑ App-Modus, Start, Schließen-Kreuz.
+  - `single-hit`: einziger Treffer öffnet Fenster bzw. App ohne Enter, mehrere Treffer nicht, App-Modus.
   - `hotkey-retry`: belegter Hotkey, danach übernommen.
   - `hotkey-hook`: Win+Umschalt+F23, kein Startmenü.
   - `settings`: Abbrechen/Esc, Hotkey aufnehmen (auch Copilot-Kombination), Umschalttaste, Autostart, sofort wirksam.

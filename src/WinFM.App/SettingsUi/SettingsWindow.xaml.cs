@@ -25,6 +25,7 @@ internal partial class SettingsWindow : Window
         LauncherKeyBox.SelectedItem = LauncherKeyBox.Items.Cast<ComboBoxItem>()
             .FirstOrDefault(i => string.Equals((string)i.Tag, settings.LauncherKey, StringComparison.OrdinalIgnoreCase))
             ?? LauncherKeyBox.Items[0];
+        OpenSingleHitBox.IsChecked = settings.OpenSingleHit;
         AutostartBox.IsChecked = autostart.IsEnabled(exePath);
         Loaded += (_, _) => HotkeyBox.Focus();
     }
@@ -74,6 +75,7 @@ internal partial class SettingsWindow : Window
         {
             Hotkey = _gesture.ToString(),
             LauncherKey = (string)((ComboBoxItem)LauncherKeyBox.SelectedItem).Tag,
+            OpenSingleHit = OpenSingleHitBox.IsChecked == true,
         };
         Close();
     }

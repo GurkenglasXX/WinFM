@@ -36,6 +36,7 @@ internal partial class OverlayWindow : Window
         DataContext = _vm;
         SetLauncherKey(launcherKey);
         _vm.Visible.CollectionChanged += OnVisibleChanged;
+        _vm.SingleHitFound += ActivateTile;
         TileList.SizeChanged += (_, _) => UpdateColumns();
         SearchBox.TextChanged += (_, _) =>
             Placeholder.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -173,6 +174,11 @@ internal partial class OverlayWindow : Window
                 return;
         }
         e.Handled = true;
+    }
+
+    public bool OpenSingleHit
+    {
+        set => _vm.OpenSingleHit = value;
     }
 
     public void SetLauncherKey(Key key)

@@ -64,7 +64,10 @@ public partial class App : System.Windows.Application
 
         var apps = new AppIndex(new ShellAppsFolderSource());
         Task.Run(apps.Reload).ContinueWith(t => Log.Error("App-Liste laden fehlgeschlagen", t.Exception), TaskContinuationOptions.OnlyOnFaulted);
-        _overlay = new OverlayWindow(new WindowEnumerator(), Capture, new WindowActivator(new NativeActivationBackend()), apps, ParseLauncherKey(_settings.LauncherKey));
+        _overlay = new OverlayWindow(new WindowEnumerator(), Capture, new WindowActivator(new NativeActivationBackend()), apps, ParseLauncherKey(_settings.LauncherKey))
+        {
+            OpenSingleHit = _settings.OpenSingleHit,
+        };
 
         if (options.ExitAfter is { } exitAfter)
         {
@@ -101,7 +104,11 @@ public partial class App : System.Windows.Application
             {
                 _settings = result;
                 _settingsStore.Save(result);
-                _overlay?.SetLauncherKey(ParseLauncherKey(result.LauncherKey));
+                if (_overlay is not null)
+                {
+                    _overlay.SetLauncherKey(ParseLauncherKey(result.LauncherKey));
+                    _overlay.OpenSingleHit = result.OpenSingleHit;
+                }
                 Log.Info($"Einstellungen gespeichert: Hotkey {result.Hotkey}, LauncherKey {result.LauncherKey}.");
             }
             _settingsWindow = null;

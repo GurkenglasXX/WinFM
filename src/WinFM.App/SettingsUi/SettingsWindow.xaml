@@ -19,7 +19,8 @@
             <ComboBoxItem Tag="Tab" Content="Tab – sofort" />
         </ComboBox>
 
-        <CheckBox x:Name="AutostartBox" Margin="0,18,0,0" Content="Mit Windows starten" />
+        <CheckBox x:Name="OpenSingleHitBox" Margin="0,18,0,0" Content="Einzigen Treffer ohne Enter öffnen" />
+        <CheckBox x:Name="AutostartBox" Margin="0,8,0,0" Content="Mit Windows starten" />
         <CheckBox Margin="0,8,0,0" IsEnabled="False" Content="Virtuelle Desktops (kommt in Stufe 3)" />
 
         <StackPanel Margin="0,22,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
