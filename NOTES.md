@@ -47,7 +47,7 @@ Getestet auf Windows 11 Pro 24H2, Build 26100.1742, .NET-Desktop-Runtime 8.0.27.
 5. Ein als Administrator gestartetes Fenster auswählen: Wird es aktiviert oder nicht (Log prüfen)?
 6. Esc und ein Klick daneben schließen die Übersicht. Ein zweiter Druck auf den Hotkey schließt sie auch.
 
-## Stufe 2: Launcher, Einstellungen, eigener Hotkey (zur Abnahme, 21.12.2026)
+## Stufe 2: Launcher, Einstellungen, eigener Hotkey (abgenommen 21.12.2026)
 
 ### Funktioniert
 - **App starten:** Passt kein offenes Fenster, zeigt die Übersicht App-Kacheln mit Icon („Keine passenden Fenster – App starten:“).
@@ -78,7 +78,7 @@ Getestet auf Windows 11 Pro 24H2, Build 26100.1742, .NET-Desktop-Runtime 8.0.27.
   - Umschalttaste für den App-Modus.
   - „Einzigen Treffer ohne Enter öffnen“.
   - „Mit Windows starten“ (`HKCU\…\Run`).
-  - Platzhalter „Virtuelle Desktops“.
+  - „Virtuelle Desktops in der Übersicht“ (Stufe 3).
   Gespeichert wird in `%AppData%\WinFM\settings.json`, alles gilt sofort, ohne Neustart.
   Solange das Fenster offen ist, ist der Hotkey ausgesetzt.
 
@@ -120,6 +120,47 @@ Voraussetzungen (Windows erzwingt sie, sonst startet die EXE nicht):
 6. Mit einem Fenster, das zum Suchbegriff passt: ↓ in der untersten Reihe führt zu den Apps, ↑ zurück.
 7. Ein Fenster per Kreuz schließen, auch eines mit ungespeicherten Änderungen: Der Speichern-Dialog der App muss erscheinen.
 8. „Mit Windows starten“ setzen, abmelden und anmelden.
+
+## Stufe 3: Virtuelle Desktops (V0.0.0, zur Abnahme, 22.12.2026)
+
+### Funktioniert
+- **Desktop-Leiste** oben in der Übersicht: alle Desktops mit Mini-Vorschau des Monitors, auf dem die Übersicht liegt. Der aktuelle ist blau umrandet.
+  - Klick wechselt den Desktop und schließt die Übersicht.
+  - „+“ legt einen Desktop an. Das Kreuz (beim Darüberfahren) entfernt ihn, seine Fenster wandern zum Nachbarn. Die Übersicht bleibt dabei offen.
+- **Fenster verschieben:** Kachel auf einen Desktop in der Leiste ziehen.
+- **Suche über alle Desktops:** Ohne Suchtext erscheinen nur Fenster des aktuellen Desktops. Mit Suchtext kommen die der anderen dazu, mit Desktop-Namen im Titel.
+  Enter oder Klick wechselt dorthin. Bei gleich guten Treffern steht der aktuelle Desktop vorne.
+- Abschaltbar in den Einstellungen, standardmäßig an.
+- Nach einem Neustart des Explorers verbindet sich WinFM von selbst neu.
+- Tray: eigenes Icon, im Tooltip steht „WinFM V<Version>“. Die Version steht in `src/WinFM.App/WinFM.App.csproj`;
+  die Minor-Version steigt mit jeder Änderung, die einen Test wert ist.
+
+### Technik
+Entscheidung: eigener kleiner COM-Wrapper (`ShellVirtualDesktopService`) statt fremder Bibliothek.
+Slions.VirtualDesktop hinterlegt die Definitionen fest je Build, VirtualDesktopAccessor verlangt mindestens 26100.2605.
+
+Die Schnittstellen sind undokumentiert. `IVirtualDesktopManagerInternal` gibt es mit derselben IID in zwei Layouts (24 und 25 Methoden).
+WinFM liest die Methodenzahl deshalb vor dem ersten Aufruf aus der Proxy-DLL von Windows und aktiviert die Funktion nur bei 25.
+Danach folgt ein lesender Selbsttest. Passt etwas nicht, bleibt die Leiste weg, mit Log-Eintrag und Tray-Hinweis; der Rest läuft weiter.
+
+### Einschränkungen / bekannt
+- Ein Windows-Update kann das Layout ändern, dann schaltet sich die Funktion ab. Prüfen mit `probe desktops`.
+  Eine neue Bedeutung der Methoden bei gleicher Anzahl würde nur der lesende Selbsttest bemerken.
+- Der Fall „nicht unterstützt“ (Tray-Hinweis) ist nicht Ende-zu-Ende getestet, nur die Erkennung per Unit-Test.
+- Die Leiste ist nur mit der Maus bedienbar.
+
+### Automatisch getestet
+- 151 Unit-Tests, neu dazu: Lesen der Methodenzahl, Reihenfolge und Sichtbarkeit über Desktops hinweg.
+- Sandbox-Szenarien, neu dazu:
+  - `desktops`: anlegen, ziehen, wechseln (auch auf einen leeren Desktop), entfernen, Explorer-Neustart.
+  - `desktops-probe`: die COM-Aufrufe ohne WinFM.
+
+### Bitte manuell testen
+1. Übersicht auf jedem Monitor öffnen: Zeigen die Mini-Vorschauen den jeweiligen Monitor?
+2. Desktop anlegen, ein Fenster dorthin ziehen, wechseln, entfernen.
+3. Ein Fenster auf einem anderen Desktop suchen, Enter.
+4. Store-Apps (Rechner) und Edge/Brave auf einem anderen Desktop: Stimmen Vorschau und Wechsel?
+5. Mauszeiger auf das Tray-Icon: „WinFM V0.0.0 – <Hotkey>“.
 
 ## Selbsttests in der Windows Sandbox
 ```powershell

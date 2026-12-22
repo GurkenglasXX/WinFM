@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WinFM.Core.Capture;
+using WinFM.Core.Desktops;
 using WinFM.Core.Windows;
 
 namespace WinFM.Probe;
@@ -22,7 +23,10 @@ internal static class Program
             "screenshot" => Screenshot(rest),
             "activate" => Activate(rest),
             "apps" => Apps(rest),
+            "desktops" => Desktops(rest),
             "click" => rest.Length == 2 && Keys.Click(int.Parse(rest[0]), int.Parse(rest[1])) ? 0 : 1,
+            "hover" => rest.Length == 2 && Keys.Hover(int.Parse(rest[0]), int.Parse(rest[1])) ? 0 : 1,
+            "drag" => rest.Length == 4 && Keys.Drag(int.Parse(rest[0]), int.Parse(rest[1]), int.Parse(rest[2]), int.Parse(rest[3])) ? 0 : 1,
             _ => Usage(),
         };
     }
@@ -36,7 +40,10 @@ internal static class Program
         Console.Error.WriteLine("probe screenshot <file.png>   (Monitor unter dem Mauszeiger, halbe Größe)");
         Console.Error.WriteLine("probe activate <0xHWND|titelteil>");
         Console.Error.WriteLine("probe apps [suche]   (ohne Suche: alle Apps)");
+        Console.Error.WriteLine("probe desktops [create | switch <nr> | remove <nr> | move <0xHWND|titelteil> <nr>]   (nr ab 1)");
         Console.Error.WriteLine("probe click <x> <y>   (physische Bildschirmkoordinaten)");
+        Console.Error.WriteLine("probe hover <x> <y>");
+        Console.Error.WriteLine("probe drag <x1> <y1> <x2> <y2>");
         return 2;
     }
 
@@ -90,17 +97,45 @@ internal static class Program
     private static int Activate(string[] args)
     {
         if (args.Length == 0) return Usage();
-        string target = string.Join(' ', args);
-        var windows = new WindowEnumerator().GetSwitchableWindows();
-        var match = target.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
-            ? windows.FirstOrDefault(w => w.Handle == nint.Parse(target[2..], System.Globalization.NumberStyles.HexNumber))
-            : windows.FirstOrDefault(w => w.Title.Contains(target, StringComparison.OrdinalIgnoreCase));
-        if (match is null) { Console.Error.WriteLine($"Kein Fenster: {target}"); return 1; }
+        if (FindWindow(string.Join(' ', args)) is not { } match) return 1;
 
         var method = new WindowActivator(new NativeActivationBackend()).Activate(match.Handle);
         var fg = new NativeActivationBackend().GetForeground();
         Console.WriteLine($"0x{match.Handle:X8} \"{match.Title}\" -> {method}, Vordergrund 0x{fg:X8}");
         return method == ActivationMethod.Failed ? 1 : 0;
+    }
+
+    private static WindowInfo? FindWindow(string target)
+    {
+        var windows = new WindowEnumerator { IncludeOtherDesktops = true }.GetSwitchableWindows();
+        var match = target.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+            ? windows.FirstOrDefault(w => w.Handle == nint.Parse(target[2..], System.Globalization.NumberStyles.HexNumber))
+            : windows.FirstOrDefault(w => w.Title.Contains(target, StringComparison.OrdinalIgnoreCase));
+        if (match is null) Console.Error.WriteLine($"Kein Fenster: {target}");
+        return match;
+    }
+
+    private static int Desktops(string[] args)
+    {
+        using var service = ShellVirtualDesktopService.TryCreate(out var problem);
+        if (service is null) { Console.Error.WriteLine(problem); return 1; }
+
+        Guid Id(string number) => service.GetDesktops()[int.Parse(number) - 1].Id;
+        switch (args)
+        {
+            case []: break;
+            case ["create"]: service.Create(); break;
+            case ["switch", var nr]: service.Switch(Id(nr)); break;
+            case ["remove", var nr]: service.Remove(Id(nr)); break;
+            case ["move", var target, var nr]:
+                if (FindWindow(target) is not { } window) return 1;
+                service.MoveWindow(window.Handle, Id(nr));
+                break;
+            default: return Usage();
+        }
+        foreach (var d in service.GetDesktops())
+            Console.WriteLine($"{(d.IsCurrent ? "*" : " ")} {d.Id} {d.Name}");
+        return 0;
     }
 
     private static int Apps(string[] args)

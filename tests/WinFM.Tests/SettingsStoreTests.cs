@@ -20,6 +20,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal("Down", settings.LauncherKey);
         Assert.Equal("Ctrl+Alt+Space", settings.Hotkey);
         Assert.False(settings.OpenSingleHit);
+        Assert.True(settings.VirtualDesktops);
     }
 
     [Fact]

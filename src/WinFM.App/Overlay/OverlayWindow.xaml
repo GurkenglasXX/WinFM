@@ -10,6 +10,7 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
         <Style x:Key="CloseButton" TargetType="Button">
+            <Setter Property="Tag" Value="&#xE8BB;" />
             <Setter Property="Width" Value="32" />
             <Setter Property="Height" Value="32" />
             <Setter Property="Foreground" Value="#FFE6E6E6" />
@@ -19,7 +20,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bg" Background="#CC2A2D35" CornerRadius="4">
-                            <TextBlock Text="&#xE8BB;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"
+                            <TextBlock Text="{TemplateBinding Tag}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"
                                        Foreground="{TemplateBinding Foreground}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
@@ -40,11 +41,92 @@
     <Grid Margin="40,28,40,40">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" HorizontalAlignment="Center" Width="520" CornerRadius="8"
+        <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,20">
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Desktops.Count}" Value="0">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <ItemsControl ItemsSource="{Binding Desktops}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border x:Name="DesktopFrame" Margin="6,0" Padding="4" CornerRadius="6" BorderThickness="2"
+                                BorderBrush="#FF3D4250" Background="#FF2A2D35" Cursor="Hand" AllowDrop="True"
+                                MouseLeftButtonUp="Desktop_MouseLeftButtonUp"
+                                DragOver="Desktop_DragOver" DragLeave="Desktop_DragLeave" Drop="Desktop_Drop">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Viewbox Height="100" IsHitTestVisible="False">
+                                    <ItemsControl ItemsSource="{Binding Windows}" Width="{Binding MonitorWidth}" Height="{Binding MonitorHeight}"
+                                                  Background="#FF14161B" ClipToBounds="True">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <Canvas />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemContainerStyle>
+                                            <Style TargetType="ContentPresenter">
+                                                <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                                <Setter Property="Canvas.Top" Value="{Binding Top}" />
+                                            </Style>
+                                        </ItemsControl.ItemContainerStyle>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Width="{Binding Width}" Height="{Binding Height}" Background="#FF3D4250">
+                                                    <Image Source="{Binding Tile.Preview}" Stretch="Uniform"
+                                                           RenderOptions.BitmapScalingMode="HighQuality" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Viewbox>
+                                <TextBlock Grid.Row="1" Margin="0,4,0,0" Text="{Binding Name}" FontSize="12" MaxWidth="150"
+                                           TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                                <Button x:Name="RemoveBtn" Style="{StaticResource CloseButton}" Width="24" Height="24"
+                                        HorizontalAlignment="Right" VerticalAlignment="Top"
+                                        ToolTip="Desktop entfernen" Click="RemoveDesktop_Click" Visibility="Collapsed" />
+                            </Grid>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                <Setter TargetName="DesktopFrame" Property="BorderBrush" Value="#FF4F8EF7" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
+                                <Setter TargetName="DesktopFrame" Property="Background" Value="#FF4F8EF7" />
+                            </DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding CanRemove}" Value="True" />
+                                    <Condition Binding="{Binding IsMouseOver, ElementName=DesktopFrame}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="RemoveBtn" Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Style="{StaticResource CloseButton}" Margin="6,0" VerticalAlignment="Center"
+                    ToolTip="Desktop anlegen" Click="AddDesktop_Click" Tag="&#xE710;" />
+        </StackPanel>
+
+        <Border Grid.Row="1" HorizontalAlignment="Center" Width="520" CornerRadius="8"
                 Background="#FF2A2D35" BorderBrush="#FF3D4250" BorderThickness="1" Padding="12,6">
             <Grid>
                 <TextBlock x:Name="Placeholder" Text="Tippen zum Filtern …" Foreground="#FF8A8F9C"
@@ -55,7 +137,7 @@
             </Grid>
         </Border>
 
-        <ItemsControl x:Name="TileList" Grid.Row="1" Margin="0,24,0,0" ItemsSource="{Binding Visible}"
+        <ItemsControl x:Name="TileList" Grid.Row="2" Margin="0,24,0,0" ItemsSource="{Binding Visible}"
                       Background="Transparent">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -66,7 +148,8 @@
                 <DataTemplate>
                     <Border x:Name="Frame" Margin="10" Padding="8" MaxWidth="760" MaxHeight="560" CornerRadius="8" BorderThickness="2"
                             BorderBrush="Transparent" Background="Transparent" Cursor="Hand"
-                            MouseEnter="Tile_MouseEnter" MouseLeftButtonUp="Tile_MouseLeftButtonUp">
+                            MouseEnter="Tile_MouseEnter" MouseMove="Tile_MouseMove"
+                            MouseLeftButtonDown="Tile_MouseLeftButtonDown" MouseLeftButtonUp="Tile_MouseLeftButtonUp">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*" />
@@ -110,15 +193,15 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <TextBlock Grid.Row="1" Margin="0,24,0,0" HorizontalAlignment="Center" VerticalAlignment="Top"
+        <TextBlock Grid.Row="2" Margin="0,24,0,0" HorizontalAlignment="Center" VerticalAlignment="Top"
                    Text="{Binding AppHeader}" FontSize="16" Foreground="#FF8A8F9C"
                    Visibility="{Binding ShowingApps, Converter={StaticResource BoolToVis}}" />
 
-        <TextBlock x:Name="EmptyHint" Grid.Row="1" Text="Keine passenden Fenster oder Apps" FontSize="20"
+        <TextBlock x:Name="EmptyHint" Grid.Row="2" Text="Keine passenden Fenster oder Apps" FontSize="20"
                    Foreground="#FF8A8F9C" HorizontalAlignment="Center" VerticalAlignment="Center"
                    Visibility="Collapsed" />
 
-        <TextBlock x:Name="Footer" Grid.Row="2" HorizontalAlignment="Center" Foreground="#FF8A8F9C" FontSize="12"
+        <TextBlock x:Name="Footer" Grid.Row="3" HorizontalAlignment="Center" Foreground="#FF8A8F9C" FontSize="12"
                    Text="Pfeiltasten: auswählen · Enter: wechseln / starten · Esc: Filter leeren / schließen" />
     </Grid>
 </Window>

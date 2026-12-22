@@ -8,6 +8,7 @@ public sealed record WindowInfo(
     string ClassName,
     bool IsMinimized,
     WindowBounds Bounds,
-    Guid? DesktopId);
+    Guid? DesktopId,
+    bool OnOtherDesktop = false);
 
 public readonly record struct WindowBounds(int Left, int Top, int Width, int Height);

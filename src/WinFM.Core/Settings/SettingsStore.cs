@@ -12,6 +12,8 @@ public sealed class AppSettings
 
     // Opens the only remaining hit while typing, without Enter.
     public bool OpenSingleHit { get; set; }
+
+    public bool VirtualDesktops { get; set; } = true;
 }
 
 public sealed class SettingsStore(string path)

@@ -6,6 +6,7 @@ using WinFM.App.SettingsUi;
 using WinFM.App.Tray;
 using WinFM.Core;
 using WinFM.Core.Capture;
+using WinFM.Core.Desktops;
 using WinFM.Core.Hotkeys;
 using WinFM.Core.Launcher;
 using WinFM.Core.Logging;
@@ -46,7 +47,7 @@ public partial class App : System.Windows.Application
         DispatcherUnhandledException += (_, args) => Log.Error("Unbehandelte Ausnahme", args.Exception);
 
         var options = StartupOptions.Parse(e.Args);
-        Log.Info($"Start, PID {Environment.ProcessId}, Args: {string.Join(' ', e.Args)}");
+        Log.Info($"Start {TrayIcon.AppName}, PID {Environment.ProcessId}, Args: {string.Join(' ', e.Args)}");
 
         // WindowStyle = 0: Der Standard enthält WS_VISIBLE, dann übernimmt das Nachrichtenfenster beim Start den Vordergrund.
         _messageWindow = new HwndSource(new HwndSourceParameters("WinFM.Messages") { ParentWindow = new nint(-3), WindowStyle = 0 });
@@ -68,6 +69,7 @@ public partial class App : System.Windows.Application
         {
             OpenSingleHit = _settings.OpenSingleHit,
         };
+        SetUpVirtualDesktops();
 
         if (options.ExitAfter is { } exitAfter)
         {
@@ -108,6 +110,7 @@ public partial class App : System.Windows.Application
                 {
                     _overlay.SetLauncherKey(ParseLauncherKey(result.LauncherKey));
                     _overlay.OpenSingleHit = result.OpenSingleHit;
+                    SetUpVirtualDesktops();
                 }
                 Log.Info($"Einstellungen gespeichert: Hotkey {result.Hotkey}, LauncherKey {result.LauncherKey}.");
             }
@@ -116,6 +119,22 @@ public partial class App : System.Windows.Application
         };
         _settingsWindow.Show();
         _settingsWindow.Activate();
+    }
+
+    private void SetUpVirtualDesktops()
+    {
+        _overlay!.VirtualDesktops = null;
+        if (!_settings.VirtualDesktops) return;
+
+        var service = ShellVirtualDesktopService.TryCreate(out var problem);
+        _overlay.VirtualDesktops = service;
+        if (service is not null)
+        {
+            Log.Info("Virtuelle Desktops aktiv.");
+            return;
+        }
+        Log.Error($"Virtuelle Desktops nicht verfügbar: {problem}");
+        _tray!.Notify("WinFM", "Virtuelle Desktops werden mit dieser Windows-Version nicht unterstützt. Alles andere funktioniert weiter.");
     }
 
     private void StopHotkey()
@@ -157,7 +176,7 @@ public partial class App : System.Windows.Application
 
         // Another program holds the combination. Registering again triggers nothing; it simply succeeds once the combination is free.
         Log.Error($"Hotkey {gesture.Display} ist belegt, versuche es alle 5 s erneut.");
-        _tray!.SetStatus($"WinFM – {gesture.Display} ist belegt, warte …");
+        _tray!.SetStatus($"{gesture.Display} ist belegt, warte …");
         _tray.Notify("WinFM", $"{gesture.Display} ist von einem anderen Programm belegt. WinFM versucht es weiter.");
         _hotkeyRetry = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _hotkeyRetry.Tick += (_, _) =>
@@ -173,7 +192,7 @@ public partial class App : System.Windows.Application
     private void HotkeyReady(HotkeyGesture gesture, string via)
     {
         Log.Info($"Hotkey {gesture.Display} registriert ({via}).");
-        _tray!.SetStatus($"WinFM – {gesture.Display}");
+        _tray!.SetStatus(gesture.Display);
     }
 
     private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)

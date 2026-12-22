@@ -26,6 +26,7 @@ internal partial class SettingsWindow : Window
             .FirstOrDefault(i => string.Equals((string)i.Tag, settings.LauncherKey, StringComparison.OrdinalIgnoreCase))
             ?? LauncherKeyBox.Items[0];
         OpenSingleHitBox.IsChecked = settings.OpenSingleHit;
+        VirtualDesktopsBox.IsChecked = settings.VirtualDesktops;
         AutostartBox.IsChecked = autostart.IsEnabled(exePath);
         Loaded += (_, _) => HotkeyBox.Focus();
     }
@@ -76,6 +77,7 @@ internal partial class SettingsWindow : Window
             Hotkey = _gesture.ToString(),
             LauncherKey = (string)((ComboBoxItem)LauncherKeyBox.SelectedItem).Tag,
             OpenSingleHit = OpenSingleHitBox.IsChecked == true,
+            VirtualDesktops = VirtualDesktopsBox.IsChecked == true,
         };
         Close();
     }

@@ -44,7 +44,7 @@ Start-Sleep -Seconds 2
 Invoke-Probe 'keys-type-2.txt' @('type', 'kappa')
 Start-Sleep -Seconds 1
 Invoke-Probe 'shot-4.txt' @('screenshot', (Join-Path $OutDir '4-kappa.png'))
-Invoke-Probe 'click.txt' @('click', '2258', '522')
+Invoke-Probe 'click.txt' @('click', '2238', '694')
 Start-Sleep -Seconds 2
 Invoke-Probe 'shot-5.txt' @('screenshot', (Join-Path $OutDir '5-closed.png'))
 Invoke-Probe 'windows-closed.txt' @('windows')

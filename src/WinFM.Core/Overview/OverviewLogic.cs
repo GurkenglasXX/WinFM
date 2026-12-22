@@ -9,6 +9,19 @@ public static class WindowQuery
 
     public static int? Score(WindowInfo window, string query) =>
         FuzzyMatcher.Score(query, window.Title, window.ProcessName);
+
+    // Without a query only the current desktop is shown; a search covers all desktops.
+    public static IReadOnlyList<WindowInfo> Rank(IEnumerable<WindowInfo> windows, string query)
+    {
+        if (string.IsNullOrWhiteSpace(query)) return windows.Where(w => !w.OnOtherDesktop).ToList();
+        return windows
+            .Select(w => (Window: w, Score: Score(w, query)))
+            .Where(x => x.Score is not null)
+            .OrderBy(x => x.Score)
+            .ThenBy(x => x.Window.OnOtherDesktop)
+            .Select(x => x.Window)
+            .ToList();
+    }
 }
 
 public static class GridLayout

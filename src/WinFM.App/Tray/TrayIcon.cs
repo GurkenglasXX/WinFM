@@ -4,6 +4,8 @@ namespace WinFM.App.Tray;
 
 internal sealed class TrayIcon : IDisposable
 {
+    public static readonly string AppName = $"WinFM V{typeof(TrayIcon).Assembly.GetName().Version!.ToString(3)}";
+
     private readonly NotifyIcon _icon;
 
     public TrayIcon(Action showOverview, Action showSettings, Action exit)
@@ -16,8 +18,8 @@ internal sealed class TrayIcon : IDisposable
 
         _icon = new NotifyIcon
         {
-            Icon = System.Drawing.SystemIcons.Application,
-            Text = "WinFM",
+            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
+            Text = AppName,
             ContextMenuStrip = menu,
             Visible = true,
         };
@@ -28,7 +30,11 @@ internal sealed class TrayIcon : IDisposable
     }
 
     // The tooltip is limited to 127 characters.
-    public void SetStatus(string text) => _icon.Text = text.Length > 127 ? text[..127] : text;
+    public void SetStatus(string status)
+    {
+        string text = $"{AppName} – {status}";
+        _icon.Text = text.Length > 127 ? text[..127] : text;
+    }
 
     public void Notify(string title, string text) => _icon.ShowBalloonTip(5000, title, text, ToolTipIcon.Warning);
 

@@ -89,7 +89,8 @@ public sealed class WindowEnumerator : IWindowEnumerator
             hwnd, title, pid, ProcessName(pid), cls,
             NativeMethods.IsIconic(hwnd),
             new WindowBounds(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top),
-            desktopId);
+            desktopId,
+            OnOtherDesktop: onCurrent == false && desktopId is { } known && known != Guid.Empty);
         var candidate = new WindowCandidate(visible, title, cls, exStyle, hasOwner, pid == _ownPid, cloak, desktopId, onCurrent);
         return (info, candidate);
     }

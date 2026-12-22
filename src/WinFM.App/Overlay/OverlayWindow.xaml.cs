@@ -1,10 +1,12 @@
 using System.Collections.Specialized;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using WinFM.Core.Capture;
+using WinFM.Core.Desktops;
 using WinFM.Core.Launcher;
 using WinFM.Core.Logging;
 using WinFM.Core.Overview;
@@ -24,6 +26,9 @@ internal partial class OverlayWindow : Window
     private readonly Dictionary<string, ImageSource> _appIcons = [];
     private Key _launcherKey;
     private CancellationTokenSource? _loading;
+    private IVirtualDesktopService? _desktops;
+    private WindowBounds _monitor;
+    private Point? _dragStart;
 
     public OverlayWindow(WindowEnumerator enumerator, WindowCapture capture, IWindowActivator activator, AppIndex apps, Key launcherKey)
     {
@@ -57,12 +62,13 @@ internal partial class OverlayWindow : Window
 
         var windows = _enumerator.GetSwitchableWindows();
         _capture.Cache.RetainOnly(windows.Select(w => w.Handle));
-        _vm.Load(windows);
+        _monitor = Monitors.UnderCursor();
+        _vm.Load(windows, GetDesktops(), _monitor);
         foreach (var tile in _vm.All)
             if (_capture.Cache.TryGet(tile.Window!.Handle, out var cached))
                 tile.Preview = ToBitmap(cached);
 
-        PlaceOnMonitorUnderCursor();
+        PlaceOnMonitor();
         Show();
         WindowState = WindowState.Maximized;
         // Opened from the keyboard hook, WinFM has no foreground right (unlike WM_HOTKEY), so plain Activate() fails silently.
@@ -70,20 +76,23 @@ internal partial class OverlayWindow : Window
         Activate();
         SearchBox.Focus();
         Log.Info($"Übersicht geöffnet, {windows.Count} Fenster ({method}).");
+        StartLoadingPreviews();
+    }
 
+    private void StartLoadingPreviews()
+    {
         _loading?.Cancel();
         _loading = new CancellationTokenSource();
         _ = LoadPreviewsAsync(_vm.All.ToList(), _loading.Token);
     }
 
-    private void PlaceOnMonitorUnderCursor()
+    private void PlaceOnMonitor()
     {
         // Erst normal auf den Zielmonitor setzen, dann maximieren: so übernimmt Windows Monitorwahl und DPI.
         // Den Normal-Zustand setzt Dismiss vor dem Verstecken, weil WPF WindowState bei versteckten Fenstern nicht an Win32 weitergibt.
-        var mon = Monitors.UnderCursor();
         var helper = new WindowInteropHelper(this);
         helper.EnsureHandle();
-        Monitors.MoveWindow(helper.Handle, mon.Left + 50, mon.Top + 50, 400, 300);
+        Monitors.MoveWindow(helper.Handle, _monitor.Left + 50, _monitor.Top + 50, 400, 300);
     }
 
     private async Task LoadPreviewsAsync(List<Tile> tiles, CancellationToken ct)
@@ -179,6 +188,118 @@ internal partial class OverlayWindow : Window
     public bool OpenSingleHit
     {
         set => _vm.OpenSingleHit = value;
+    }
+
+    public IVirtualDesktopService? VirtualDesktops
+    {
+        set
+        {
+            _desktops?.Dispose();
+            _desktops = value;
+            _enumerator.IncludeOtherDesktops = value is not null;
+        }
+    }
+
+    private IReadOnlyList<DesktopInfo> GetDesktops()
+    {
+        IReadOnlyList<DesktopInfo> result = [];
+        ChangeDesktops("lesen", d => result = d.GetDesktops());
+        return result;
+    }
+
+    private bool ChangeDesktops(string what, Action<IVirtualDesktopService> action)
+    {
+        if (_desktops is null) return false;
+        try
+        {
+            action(_desktops);
+            return true;
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException)
+        {
+            Log.Error($"Virtuelle Desktops: {what} fehlgeschlagen", ex);
+            return false;
+        }
+    }
+
+    private void RefreshOverview()
+    {
+        if (!IsVisible) return;
+        _vm.Refresh(_enumerator.GetSwitchableWindows(), GetDesktops(), _monitor);
+        StartLoadingPreviews();
+    }
+
+    private void Desktop_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: DesktopTile desktop }) return;
+        e.Handled = true;
+        if (!desktop.IsCurrent && ChangeDesktops("wechseln", d => d.Switch(desktop.Id)))
+        {
+            // Hiding the overlay would activate the previous window, and Windows would jump back to that window's desktop.
+            var method = _activator.Activate(desktop.TopWindow ?? WindowCommands.ShellWindow);
+            Log.Info($"Desktop gewechselt: \"{desktop.Name}\" ({method})");
+        }
+        Dismiss();
+    }
+
+    private void AddDesktop_Click(object sender, RoutedEventArgs e)
+    {
+        if (ChangeDesktops("anlegen", d => d.Create())) Log.Info("Desktop angelegt.");
+        RefreshOverview();
+    }
+
+    private void RemoveDesktop_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not FrameworkElement { DataContext: DesktopTile desktop }) return;
+        if (ChangeDesktops("entfernen", d => d.Remove(desktop.Id))) Log.Info($"Desktop entfernt: \"{desktop.Name}\"");
+        RefreshOverview();
+    }
+
+    private void Desktop_DragOver(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        bool accepts = DropData(sender, e) is not null;
+        e.Effects = accepts ? DragDropEffects.Move : DragDropEffects.None;
+        if (accepts) ((DesktopTile)((FrameworkElement)sender).DataContext).IsDropTarget = true;
+    }
+
+    private void Desktop_DragLeave(object sender, DragEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: DesktopTile desktop }) desktop.IsDropTarget = false;
+    }
+
+    private void Desktop_Drop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (DropData(sender, e) is not var (tile, desktop)) return;
+        desktop.IsDropTarget = false;
+        if (ChangeDesktops("Fenster verschieben", d => d.MoveWindow(tile.Window!.Handle, desktop.Id)))
+            Log.Info($"Verschoben 0x{tile.Window!.Handle:X} \"{tile.Title}\" nach \"{desktop.Name}\"");
+        // Refreshing rebuilds the tile the drag started from, so let DoDragDrop return first.
+        Dispatcher.BeginInvoke(RefreshOverview);
+    }
+
+    private static (Tile Tile, DesktopTile Desktop)? DropData(object sender, DragEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: DesktopTile desktop }) return null;
+        if (e.Data.GetData(typeof(Tile)) is not Tile { Window: { } window } tile) return null;
+        bool alreadyThere = window.OnOtherDesktop ? window.DesktopId == desktop.Id : desktop.IsCurrent;
+        return alreadyThere ? null : (tile, desktop);
+    }
+
+    private void Tile_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => _dragStart = e.GetPosition(this);
+
+    private void Tile_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_dragStart is not { } start || e.LeftButton != MouseButtonState.Pressed || _vm.Desktops.Count < 2) return;
+        if (sender is not FrameworkElement { DataContext: Tile { IsWindow: true } tile } element) return;
+        var moved = e.GetPosition(this) - start;
+        if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+
+        _dragStart = null;
+        DragDrop.DoDragDrop(element, new DataObject(typeof(Tile), tile), DragDropEffects.Move);
     }
 
     public void SetLauncherKey(Key key)

@@ -93,6 +93,33 @@ public class WindowQueryTests
     }
 }
 
+public class WindowRankTests
+{
+    private static WindowInfo W(string title, bool otherDesktop = false) =>
+        new(1, title, 1, "app", "C", false, new WindowBounds(0, 0, 10, 10), null, otherDesktop);
+
+    private static string[] Titles(string query, params WindowInfo[] windows) =>
+        WindowQuery.Rank(windows, query).Select(w => w.Title).ToArray();
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void BlankQuery_KeepsOrderAndHidesOtherDesktops(string query) =>
+        Assert.Equal(["Beta", "Alpha"], Titles(query, W("Beta"), W("Gamma", otherDesktop: true), W("Alpha")));
+
+    [Fact]
+    public void Query_FindsWindowsOnOtherDesktops() =>
+        Assert.Equal(["Gamma"], Titles("gamma", W("Beta"), W("Gamma", otherDesktop: true)));
+
+    [Fact]
+    public void EqualHits_CurrentDesktopComesFirst() =>
+        Assert.Equal(["Notes hier", "Notes dort"], Titles("notes", W("Notes dort", otherDesktop: true), W("Notes hier")));
+
+    [Fact]
+    public void ExactHitOnOtherDesktop_ComesBeforeTypoHit() =>
+        Assert.Equal(["Notes", "Notiz"], Titles("note", W("Notiz"), W("Notes", otherDesktop: true)));
+}
+
 public class GridLayoutTests
 {
     [Fact]

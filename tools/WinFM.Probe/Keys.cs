@@ -83,6 +83,23 @@ internal static partial class Keys
         return Mouse(MOUSEEVENTF_LEFTDOWN) && Mouse(MOUSEEVENTF_LEFTUP);
     }
 
+    public static bool Hover(int x, int y) => SetCursorPos(x, y) && Mouse(MOUSEEVENTF_MOVE);
+
+    public static bool Drag(int x1, int y1, int x2, int y2)
+    {
+        const int steps = 20;
+        if (!Hover(x1, y1)) return false;
+        Thread.Sleep(300);
+        if (!Mouse(MOUSEEVENTF_LEFTDOWN)) return false;
+        for (int i = 1; i <= steps; i++)
+        {
+            Hover(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps);
+            Thread.Sleep(30);
+        }
+        Thread.Sleep(300);
+        return Mouse(MOUSEEVENTF_LEFTUP);
+    }
+
     private static bool Mouse(uint flags) =>
         SendInput(1, [new MOUSE_INPUT { Type = INPUT_MOUSE, Flags = flags }], Marshal.SizeOf<MOUSE_INPUT>()) == 1;
 }
