@@ -30,6 +30,7 @@ public sealed unsafe partial class ShellVirtualDesktopService : IVirtualDesktopS
     private const int ManagerCreateDesktop = 11;
     private const int ManagerRemoveDesktop = 13;
     private const int ManagerFindDesktop = 14;
+    private const int ManagerSetDesktopName = 16;
     private const int DesktopGetId = 4;
     private const int DesktopGetName = 5;
     private const int ViewsGetViewForHwnd = 6;
@@ -114,6 +115,21 @@ public sealed unsafe partial class ShellVirtualDesktopService : IVirtualDesktopS
         using var target = Find(desktop);
         using var fallback = Find(ids[index > 0 ? index - 1 : 1]);
         Check(((delegate* unmanaged<nint, nint, nint, int>)Slot(_manager, ManagerRemoveDesktop))(_manager, target.Pointer, fallback.Pointer));
+        return true;
+    });
+
+    public void Rename(Guid desktop, string name) => WithReconnect(() =>
+    {
+        using var target = Find(desktop);
+        Check(WindowsCreateString(name, (uint)name.Length, out nint text));
+        try
+        {
+            Check(((delegate* unmanaged<nint, nint, nint, int>)Slot(_manager, ManagerSetDesktopName))(_manager, target.Pointer, text));
+        }
+        finally
+        {
+            WindowsDeleteString(text);
+        }
         return true;
     });
 
@@ -256,6 +272,9 @@ public sealed unsafe partial class ShellVirtualDesktopService : IVirtualDesktopS
 
     [LibraryImport("combase.dll")]
     private static partial char* WindowsGetStringRawBuffer(nint hstring, out uint length);
+
+    [LibraryImport("combase.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int WindowsCreateString(string source, uint length, out nint hstring);
 
     [LibraryImport("combase.dll")]
     private static partial int WindowsDeleteString(nint hstring);

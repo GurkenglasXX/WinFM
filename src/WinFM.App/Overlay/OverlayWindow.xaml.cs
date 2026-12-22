@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -159,6 +160,15 @@ internal partial class OverlayWindow : Window
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.OriginalSource is TextBox { DataContext: DesktopTile desktop })
+        {
+            if (e.Key is not (Key.Enter or Key.Escape)) return;
+            EndRename(desktop, save: e.Key == Key.Enter);
+            SearchBox.Focus();
+            e.Handled = true;
+            return;
+        }
+
         switch (e.Key)
         {
             case Key.Left or Key.Right or Key.Up or Key.Down:
@@ -233,6 +243,7 @@ internal partial class OverlayWindow : Window
     {
         if (sender is not FrameworkElement { DataContext: DesktopTile desktop }) return;
         e.Handled = true;
+        if (desktop.IsEditing) return;
         if (!desktop.IsCurrent && ChangeDesktops("wechseln", d => d.Switch(desktop.Id)))
         {
             // Hiding the overlay would activate the previous window, and Windows would jump back to that window's desktop.
@@ -240,6 +251,36 @@ internal partial class OverlayWindow : Window
             Log.Info($"Desktop gewechselt: \"{desktop.Name}\" ({method})");
         }
         Dismiss();
+    }
+
+    private void DesktopName_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: DesktopTile desktop }) return;
+        e.Handled = true;
+        desktop.IsEditing = true;
+    }
+
+    private void DesktopNameBox_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is not TextBox { IsVisible: true } box) return;
+        box.Focus();
+        box.SelectAll();
+    }
+
+    private void DesktopNameBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: DesktopTile desktop }) EndRename(desktop, save: true);
+    }
+
+    private void EndRename(DesktopTile desktop, bool save)
+    {
+        if (!desktop.IsEditing) return;
+        desktop.IsEditing = false;
+        string name = desktop.EditName.Trim();
+        if (save && name != desktop.Name && ChangeDesktops("umbenennen", d => d.Rename(desktop.Id, name)))
+            Log.Info($"Desktop umbenannt: \"{desktop.Name}\" in \"{name}\"");
+        // Refreshing removes the text box whose event may still be running.
+        Dispatcher.BeginInvoke(RefreshOverview);
     }
 
     private void AddDesktop_Click(object sender, RoutedEventArgs e)

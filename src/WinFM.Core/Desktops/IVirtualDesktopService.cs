@@ -11,5 +11,8 @@ public interface IVirtualDesktopService : IDisposable
 
     // Windows of the removed desktop move to its neighbour.
     void Remove(Guid desktop);
+
+    // An empty name brings back the default ("Desktop 1").
+    void Rename(Guid desktop, string name);
     void MoveWindow(nint hwnd, Guid desktop);
 }

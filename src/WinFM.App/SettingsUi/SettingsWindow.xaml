@@ -19,7 +19,9 @@
             <ComboBoxItem Tag="Tab" Content="Tab – sofort" />
         </ComboBox>
 
-        <CheckBox x:Name="OpenSingleHitBox" Margin="0,18,0,0" Content="Einzigen Treffer ohne Enter öffnen" />
+        <Separator Margin="0,20,0,0" />
+        <TextBlock Margin="0,14,0,0" Text="Sonstiges" FontWeight="SemiBold" />
+        <CheckBox x:Name="OpenSingleHitBox" Margin="0,8,0,0" Content="Einzigen Treffer ohne Enter öffnen" />
         <CheckBox x:Name="AutostartBox" Margin="0,8,0,0" Content="Mit Windows starten" />
         <CheckBox x:Name="VirtualDesktopsBox" Margin="0,8,0,0" Content="Virtuelle Desktops in der Übersicht" />
 

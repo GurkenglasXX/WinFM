@@ -127,6 +127,7 @@ Voraussetzungen (Windows erzwingt sie, sonst startet die EXE nicht):
 - **Desktop-Leiste** oben in der Übersicht: alle Desktops mit Mini-Vorschau des Monitors, auf dem die Übersicht liegt. Der aktuelle ist blau umrandet.
   - Klick wechselt den Desktop und schließt die Übersicht.
   - „+“ legt einen Desktop an. Das Kreuz (beim Darüberfahren) entfernt ihn, seine Fenster wandern zum Nachbarn. Die Übersicht bleibt dabei offen.
+- **Umbenennen** (V0.1.0): Klick auf den Namen in der Leiste, tippen, Enter speichert, Esc bricht ab. Ein leerer Name stellt „Desktop N“ wieder her.
 - **Fenster verschieben:** Kachel auf einen Desktop in der Leiste ziehen.
 - **Suche über alle Desktops:** Ohne Suchtext erscheinen nur Fenster des aktuellen Desktops. Mit Suchtext kommen die der anderen dazu, mit Desktop-Namen im Titel.
   Enter oder Klick wechselt dorthin. Bei gleich guten Treffern steht der aktuelle Desktop vorne.
@@ -153,6 +154,7 @@ Danach folgt ein lesender Selbsttest. Passt etwas nicht, bleibt die Leiste weg, 
 - 151 Unit-Tests, neu dazu: Lesen der Methodenzahl, Reihenfolge und Sichtbarkeit über Desktops hinweg.
 - Sandbox-Szenarien, neu dazu:
   - `desktops`: anlegen, ziehen, wechseln (auch auf einen leeren Desktop), entfernen, Explorer-Neustart.
+  - `desktop-rename`: umbenennen, abbrechen, Name leeren.
   - `desktops-probe`: die COM-Aufrufe ohne WinFM.
 
 ### Bitte manuell testen
@@ -160,7 +162,7 @@ Danach folgt ein lesender Selbsttest. Passt etwas nicht, bleibt die Leiste weg, 
 2. Desktop anlegen, ein Fenster dorthin ziehen, wechseln, entfernen.
 3. Ein Fenster auf einem anderen Desktop suchen, Enter.
 4. Store-Apps (Rechner) und Edge/Brave auf einem anderen Desktop: Stimmen Vorschau und Wechsel?
-5. Mauszeiger auf das Tray-Icon: „WinFM V0.0.0 – <Hotkey>“.
+5. Mauszeiger auf das Tray-Icon: „WinFM V0.1.0 – <Hotkey>“.
 
 ## Selbsttests in der Windows Sandbox
 ```powershell

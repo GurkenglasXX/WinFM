@@ -72,6 +72,7 @@ internal sealed record MiniWindow(Tile Tile, double Left, double Top, double Wid
 internal sealed class DesktopTile(DesktopInfo desktop, bool canRemove, WindowBounds monitor, IReadOnlyList<MiniWindow> windows) : Observable
 {
     private bool _isDropTarget;
+    private bool _isEditing;
 
     public Guid Id => desktop.Id;
     public string Name => desktop.Name;
@@ -81,6 +82,14 @@ internal sealed class DesktopTile(DesktopInfo desktop, bool canRemove, WindowBou
     public double MonitorHeight => monitor.Height;
     public IReadOnlyList<MiniWindow> Windows => windows;
     public nint? TopWindow => windows.Count > 0 ? windows[^1].Tile.Window!.Handle : null;
+
+    public string EditName { get; set; } = desktop.Name;
+
+    public bool IsEditing
+    {
+        get => _isEditing;
+        set => Set(ref _isEditing, value);
+    }
 
     public bool IsDropTarget
     {

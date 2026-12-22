@@ -97,8 +97,13 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                 </Viewbox>
-                                <TextBlock Grid.Row="1" Margin="0,4,0,0" Text="{Binding Name}" FontSize="12" MaxWidth="150"
-                                           TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="NameText" Grid.Row="1" Margin="0,4,0,0" Text="{Binding Name}" FontSize="12" MaxWidth="150"
+                                           TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"
+                                           Cursor="IBeam" ToolTip="Umbenennen" MouseLeftButtonUp="DesktopName_MouseLeftButtonUp" />
+                                <TextBox x:Name="NameBox" Grid.Row="1" Margin="0,3,0,0" Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}"
+                                         FontSize="12" Width="150" MaxLength="50" Padding="0" BorderThickness="0" TextAlignment="Center"
+                                         Background="#FF14161B" Foreground="#FFF0F0F0" CaretBrush="#FFF0F0F0" Visibility="Collapsed"
+                                         IsVisibleChanged="DesktopNameBox_IsVisibleChanged" LostKeyboardFocus="DesktopNameBox_LostKeyboardFocus" />
                                 <Button x:Name="RemoveBtn" Style="{StaticResource CloseButton}" Width="24" Height="24"
                                         HorizontalAlignment="Right" VerticalAlignment="Top"
                                         ToolTip="Desktop entfernen" Click="RemoveDesktop_Click" Visibility="Collapsed" />
@@ -107,6 +112,10 @@
                         <DataTemplate.Triggers>
                             <DataTrigger Binding="{Binding IsCurrent}" Value="True">
                                 <Setter TargetName="DesktopFrame" Property="BorderBrush" Value="#FF4F8EF7" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                <Setter TargetName="NameText" Property="Visibility" Value="Hidden" />
+                                <Setter TargetName="NameBox" Property="Visibility" Value="Visible" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
                                 <Setter TargetName="DesktopFrame" Property="Background" Value="#FF4F8EF7" />
